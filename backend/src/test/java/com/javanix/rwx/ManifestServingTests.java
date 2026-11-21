@@ -3,6 +3,7 @@ package com.javanix.rwx;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.javanix.rwx.testkit.TestInfra;
+import com.javanix.rwx.testkit.TestPostgres;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -13,7 +14,7 @@ import org.springframework.web.client.RestClient;
 /** On a real server: the MIME mapping belongs to the servlet container, which MockMvc does not have. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc // TestInfra wires Api on MockMvc
-@Import(TestInfra.class)
+@Import({TestInfra.class, TestPostgres.class})
 class ManifestServingTests {
 
     @LocalServerPort int port;

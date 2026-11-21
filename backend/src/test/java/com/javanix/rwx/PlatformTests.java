@@ -102,6 +102,14 @@ class PlatformTests {
         assertThat(api.get("/actuator/health" + probe).expect(200).<String>json("$.status")).isEqualTo("UP");
     }
 
+    // no management port in this context: the rest of the actuator stays on the app port, behind the session
+    @ParameterizedTest
+    @ValueSource(strings = {"/actuator/info", "/actuator/prometheus"})
+    void otherActuatorEndpointsNeedASessionWithoutManagementPort(String path) {
+        api.get(path).expectProblem(401, "unauthorized");
+        api.as(users.create()).get(path).expect(200);
+    }
+
     @Test
     void csrfCookieIsReadableByScript() {
         var cookie = api.get("/").cookie("XSRF-TOKEN");

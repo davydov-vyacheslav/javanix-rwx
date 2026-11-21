@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { authSignal } from '../../api/client'
 import { t } from '../../i18n'
 import { ME, json, mountSettings, settings } from '../../test/fixtures'
@@ -21,7 +21,18 @@ beforeEach(() => {
   window.history.replaceState(null, '', '/#/settings')
 })
 
+afterEach(() => vi.unstubAllEnvs())
+
 describe('Settings screen', () => {
+  it.each([
+    ['', 'RWX dev'],
+    ['1.2.3-4-gabc1234', 'RWX 1.2.3-4-gabc1234'],
+  ])('build version %j renders %j', async (version, text) => {
+    vi.stubEnv('VITE_APP_VERSION', version)
+    mount({})
+    expect(await screen.findByText(text)).toBeTruthy()
+  })
+
   it('shows the name, sections in order, Sources in its slot', async () => {
     mount({})
     expect(await screen.findByText('octo cat')).toBeTruthy()

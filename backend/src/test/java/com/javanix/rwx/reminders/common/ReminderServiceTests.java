@@ -299,7 +299,8 @@ class ReminderServiceTests {
                         + " deleted_at) values (?, ?, 'Winner', 'monthly', date '2026-03-15', 3, "
                         + (winnerDeleted ? "now()" : "null") + ")").params(id, user).update();
                 var future = pool.submit(() -> service.create(user, id, full("Loser", "yearly", "2030-01-01", null)));
-                awaitQueued("insert into " + table + "%", 1);
+                // Hibernate qualifies the table with the configured schema
+                awaitQueued("insert into %" + table + "%", 1);
                 return future;
             });
 

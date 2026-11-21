@@ -5,7 +5,9 @@ plugins {
 }
 
 group = "com.javanix"
-version = "0.1.0"
+// both come from deploy/ci/version.sh in CI and the image build; .git is not in the Docker context, so the commit is never read here
+version = providers.gradleProperty("appVersion").getOrElse("0.1.0-SNAPSHOT")
+val gitSha = providers.gradleProperty("gitSha").getOrElse("unknown")
 
 java {
     toolchain {
@@ -25,6 +27,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-restclient")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
+    runtimeOnly("io.micrometer:micrometer-registry-prometheus")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.springframework.boot:spring-boot-starter-validation")
@@ -54,7 +57,11 @@ dependencies {
 }
 
 springBoot {
-    buildInfo()
+    buildInfo {
+        properties {
+            additional = mapOf("commit" to gitSha)
+        }
+    }
 }
 
 tasks.bootJar {
@@ -69,6 +76,8 @@ tasks.processResources {
 
 tasks.test {
     useJUnitPlatform()
+    systemProperty("expected.version", version.toString())
+    systemProperty("expected.commit", gitSha)
 }
 
 val openApiOutput = layout.buildDirectory.dir("generated/openapi")

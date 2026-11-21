@@ -8,7 +8,7 @@ import { SourcesSection } from './SourcesSection'
 import { RegionSection } from './RegionSection'
 
 /**
- * Settings screen: one screen of grouped sections (Account, Sources, Language and timezone, App when installable, Account data). The host (App) provides the scroll container and safe areas.
+ * Settings screen: one screen of grouped sections (Account, Sources, Language and timezone, App when installable, Account data, build version). The host (App) provides the scroll container and safe areas.
  */
 export function SettingsScreen({
   me,
@@ -29,6 +29,7 @@ export function SettingsScreen({
       <RegionSection userId={me.id} api={api} locale={locale} deviceZone={deviceZone} />
       <InstallSection locale={locale} />
       <AccountDataSection api={api} locale={locale} />
+      <p className="text-foot text-ink-2 mt-6 text-center">RWX {import.meta.env.VITE_APP_VERSION || 'dev'}</p>
     </div>
   )
 }

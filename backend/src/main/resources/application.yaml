@@ -1,16 +1,32 @@
 spring:
+  config:
+    # build.version for the metric tag (Gradle buildInfo); absent when run from an IDE without the build
+    import: optional:classpath:META-INF/build-info.properties
   application:
     name: rwx
+  datasource:
+    hikari:
+      schema: ${rwx.db.schema}
   jpa:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+    properties:
+      hibernate:
+        default_schema: ${rwx.db.schema}
   flyway:
     enabled: true
     baseline-on-migrate: false
+    # the schema is provisioned outside the app (the role has no right to create it); a missing one fails startup
+    schemas: ${rwx.db.schema}
+    default-schema: ${rwx.db.schema}
+    create-schemas: false
   web:
     resources:
       add-mappings: false
+  main:
+    # with structured logging every stdout line must be JSON, the banner is not
+    banner-mode: off
   mvc:
     problemdetails:
       enabled: true
@@ -44,6 +60,9 @@ spring:
         redirects: dont-follow
 
 rwx:
+  db:
+    # the one schema the app, Flyway and Spring Session use; the chart sets rwx, public keeps compose and dev unchanged
+    schema: ${RWX_DB_SCHEMA:public}
   datasource:
     # contact for the provider User-Agent (email or URL); an empty value fails startup
     contact: ${RWX_DATASOURCE_CONTACT:}
@@ -54,15 +73,21 @@ rwx:
       default: tmdb
 
 server:
+  shutdown: graceful
   # behind Traefik: lets the session cookie get Secure from X-Forwarded-Proto, plain http on localhost
   forward-headers-strategy: framework
 
 management:
+  # MANAGEMENT_SERVER_PORT (the chart sets 8081) moves the whole actuator to its own port; unset, it stays on the app port
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,info,prometheus
   endpoint:
     health:
       probes:
         enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+      version: ${build.version:unknown}

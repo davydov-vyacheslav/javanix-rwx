@@ -28,6 +28,6 @@ import org.springframework.test.context.event.RecordApplicationEvents;
 @SpringBootTest
 @AutoConfigureMockMvc
 @RecordApplicationEvents
-@Import(TestInfra.class)
+@Import({TestInfra.class, TestPostgres.class})
 public @interface IntegrationTest {
 }
