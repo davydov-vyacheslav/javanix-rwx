@@ -11,6 +11,15 @@ Local setup and manual smoke checks that automated tests cannot do.
 
 V001 is edited in place until the first deploy. After such an edit the local DB must be recreated, or Flyway rejects the checksum: `docker compose -f deploy/docker/docker-compose.yml down -v`, then `up --build`.
 
+## Running the published image (GHCR)
+
+`deploy/docker/docker-compose.ghcr.yml` runs the image CI published instead of building from the working tree: use it to try `main` or a release without a JDK or Node build, or to check what the chart will deploy. It extends `docker-compose.yml`, so services, env, ports, memory limit, the Postgres healthcheck, the `pgdata` volume and the `.env` file (same `deploy/docker/.env`, same variables) are identical; only `build` is replaced by `image: ghcr.io/davydov-vyacheslav/rwx:${RWX_IMAGE_TAG:-edge}` with `pull_policy: always`. It still runs the `dev` profile, as the local compose does.
+
+- Start: `docker compose -f deploy/docker/docker-compose.ghcr.yml up -d` (project `rwx`, so it shares the `pgdata` volume and ports with the local compose: run one stack at a time).
+- Tag: `RWX_IMAGE_TAG=<tag>`; `edge` (default, latest push to `main`), `sha-<7>` (one commit), `X.Y.Z` (a release `vX.Y.Z`). There is no `latest`.
+- Update: `up -d` again (the tag is always re-pulled, so `edge` moves).
+- The package must exist and be public: the first image appears after the first push to `main` (until then the pull fails with "not found"). A source change is not picked up; use the local compose for that.
+
 ## Dev preview sources
 
 With the `dev` profile only (the compose default), `datasource/internal/DevPreviewSources.java` adds made-up sources (books: Hardcover, Library of Congress, Google Books; movies: OMDb, Trakt, Kinopoisk) to Settings > Sources so the section can be tried with several rows. Their default and key state lives in memory per user and resets on restart; any non-blank key is accepted, nothing is stored or sent. The bean does not exist in any other profile.
