@@ -3,6 +3,7 @@ import {
   AppShell as PortalShell,
   labelsByLocale,
   SideNav,
+  useSidebarCollapsed,
   type AppEntry,
   type NavItem,
 } from '@davydov-vyacheslav/widgets'
@@ -21,7 +22,6 @@ import { Toast } from '../../components/Toast'
 import { useWide } from '../../components/useWide'
 import { useLogout } from '../identity/useMe'
 import { useAppsUrl } from './usePortal'
-import { useSidebarCollapsed } from './useSidebarCollapsed'
 import { useServiceWorkerUpdate } from '../../pwa/useServiceWorkerUpdate'
 import { SettingsScreen } from '../settings/SettingsScreen'
 
@@ -229,7 +229,7 @@ export function AppShell({ me, api, locale }: { me: Me; api?: ApiClient; locale:
   const [tab, select] = useTab(me.id, segment)
   useReminderRoute(segment, setSegment)
   const wide = useWide()
-  const [collapsed, setCollapsed] = useSidebarCollapsed()
+  const [collapsed, setCollapsed] = useSidebarCollapsed({ storageKey: 'rwx.sidebar' })
   const appsUrl = useAppsUrl(wide, api)
   useSkipLink(wide)
   const logout = useLogout(api)

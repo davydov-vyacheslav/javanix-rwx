@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { ApiClient } from '../../api/client'
 import { t, type Locale } from '../../i18n'
-import { SelectRow } from '../../components/SelectRow'
+import { SelectRow } from '@davydov-vyacheslav/widgets'
 import { format } from '../../i18n/format'
 import { ApiError, isTimeZoneChosen, markTimeZoneChosen, useSettings, useUpdateSettings } from './useSettings'
 import { listTimeZones } from './timezones'

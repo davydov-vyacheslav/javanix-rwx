@@ -1,5 +1,5 @@
 import type { ApiClient } from '../../api/client'
-import { SelectRow } from '../../components/SelectRow'
+import { SelectRow } from '@davydov-vyacheslav/widgets'
 import { t, type Locale } from '../../i18n'
 import { useUpdateSettings } from './useSettings'
 

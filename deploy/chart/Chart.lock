@@ -1,6 +1,6 @@
 dependencies:
 - name: portal-lib
   repository: oci://ghcr.io/davydov-vyacheslav/charts
-  version: 0.2.1
-digest: sha256:bc6dc0aca107c820dcbecb387e4225e50ae7cd03f9060a8d1d38816e8bfed9fd
-generated: "2026-12-03T10:53:12.974122+02:00"
+  version: 0.3.0
+digest: sha256:c925d4caf99cb837edfe0887cef70eea95313aa3b9a1cbb49822fb67e2849d85
+generated: "2026-12-03T23:47:38.781417+02:00"

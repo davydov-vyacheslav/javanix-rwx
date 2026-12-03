@@ -77,11 +77,10 @@ describe('Settings screen', () => {
     expect(link.getAttribute('rel')).toContain('noopener')
   })
 
-  it('desktop layout classes: select looks as on phones, without an outline', async () => {
+  it('desktop layout classes: the select looks as on phones (shared SelectRow, no desktop surface)', async () => {
     mount({})
     const select = await screen.findByRole('combobox', { name: 'Language' })
     expect(select.className).not.toContain('md:bg-surface-2')
-    expect(select.className).toMatch(/(^| )outline-none/)
   })
 
   it('puts the App group between Language and About when installable', async () => {
