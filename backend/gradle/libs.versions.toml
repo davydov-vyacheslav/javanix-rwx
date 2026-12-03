@@ -3,6 +3,7 @@ spring-boot = "4.1.2"
 spring-modulith = "2.1.2"
 openapi-generator = "7.27.0"
 wiremock = "3.13.2"
+graalvm-buildtools = "1.1.20"
 
 [libraries]
 spring-modulith-bom = { module = "org.springframework.modulith:spring-modulith-bom", version.ref = "spring-modulith" }
@@ -11,3 +12,4 @@ wiremock-standalone = { module = "org.wiremock:wiremock-standalone", version.ref
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
 openapi-generator = { id = "org.openapi.generator", version.ref = "openapi-generator" }
+graalvm-native = { id = "org.graalvm.buildtools.native", version.ref = "graalvm-buildtools" }

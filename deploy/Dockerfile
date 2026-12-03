@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # RWX: JVM + Spring AOT + serial GC with a heap cap + heap given back after a collection, on a jlink-minimized Java runtime
-# (same recipe as the skill image, without its extra caps; numbers: docs/footprint.md).
+# (same recipe as the skills image, without its extra caps; numbers: docs/footprint.md).
 # Build: docker build -f deploy/Dockerfile --secret id=npm_token,env=NODE_AUTH_TOKEN .
 FROM node:24-alpine AS frontend-build
 WORKDIR /app
@@ -56,7 +56,7 @@ USER 10001
 # The three levers, in order of effect: Spring AOT (-Dspring.aot.enabled, the AOT output is in the jar), the serial collector with
 # a heap cap (live set about 30 to 38 MB on the public endpoints, so the floor of 96m would do; 128m is kept as headroom for the
 # authenticated paths that were not measured: caches, provider clients), and the two heap-free ratios, which let the collector give
-# heap back after a collection. -Xss512k as in the skill image. ExitOnOutOfMemoryError ends the container on an OOM so that
+# heap back after a collection. -Xss512k as in the skills image. ExitOnOutOfMemoryError ends the container on an OOM so that
 # Kubernetes restarts it. This is the only place of the flags; the chart value javaOpts replaces the whole variable.
 ENV JAVA_TOOL_OPTIONS="-Dspring.aot.enabled=true -XX:+UseSerialGC -Xmx128m -Xss512k -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 -XX:+ExitOnOutOfMemoryError"
 # AOT decides at build time that the management server exists; without a port at runtime the app fails to start.

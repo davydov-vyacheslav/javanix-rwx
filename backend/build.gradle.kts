@@ -2,6 +2,8 @@ plugins {
     java
     alias(libs.plugins.spring.boot)
     alias(libs.plugins.openapi.generator)
+    // only so that bootJar runs processAot; no native image is built
+    alias(libs.plugins.graalvm.native)
 }
 
 group = "com.javanix"
@@ -66,6 +68,13 @@ springBoot {
 
 tasks.bootJar {
     archiveFileName = "rwx.jar"
+    // AOT output rides in the jar; it is used only when the image sets -Dspring.aot.enabled=true
+    classpath(sourceSets["aot"].output)
+}
+
+// @ConditionalOnManagementPort is decided at AOT time: without a port here the management chain and server are compiled out
+tasks.processAot {
+    args("--management.server.port=8081")
 }
 
 tasks.processResources {
@@ -113,3 +122,6 @@ sourceSets.main {
 tasks.compileJava {
     dependsOn(tasks.openApiGenerate)
 }
+
+// the native plugin hooks test AOT processing into `test` and puts its output on the test classpath; tests run on plain classes
+listOf(tasks.processTestAot, tasks.compileAotTestJava, tasks.processAotTestResources).forEach { it { enabled = false } }
