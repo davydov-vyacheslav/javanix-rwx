@@ -4,6 +4,8 @@ Scope: the layout from `md` (768px) up, the one shared table for Books, Movies, 
 
 Owner decisions taken as given: one sidebar section "Media" with Books / Movies; table with thumbnails; one table family for the four entities.
 
+**Portal shell (2026-12-02, change `portal-integration`).** From `md` the frame (header with app switcher and profile menu, the sidebar) is rendered by the shared widgets package, and `main` is the one scroll container. `shell-portal.md` specifies it and wins over sections 2 and 10 below where they differ (sidebar group rows, signed-out button and strip). Everything else here (tables, toolbar, states, dialogs, Settings) is unchanged; the sticky table header stays `top-0` of the scroll region, which now starts below the 56px header.
+
 ## 1. Four widths
 
 Sidebar is 14rem (224px). The scroll area is the viewport minus the sidebar. Tables sit in a column capped at `--column-w` = 64rem (1024px), centered, with the 16px page gutter inside it. Add, detail and every dialog keep their own widths. Settings keeps 36rem below `md` and takes 56rem from `md` (section 15, which supersedes "Settings stays 36rem" in sections 7 and 10).
@@ -29,10 +31,11 @@ Rules behind it: a column that does not fit is hidden with CSS (`hidden lg:table
  [gear]   Settings
 ```
 
+- **Rendered by the widgets `SideNav` since portal-integration; the parents Media and Reminders are disclosure buttons with a chevron and do not navigate, the leaves do (see `shell-portal.md` section 3; the "Media opens the last used tab" rule and the `pl-9` indent below are superseded).** Always-expanded needs the widgets pass-through `defaultExpandedIds` (portal ask 2).
 - Three parents, always expanded (never an accordion: one click reaches any list, which is better than the two-tap rule). Sub-items sit under the parent with the existing `pl-9` indent and the same markup as the Reminders sub-list: `<ul aria-label="Media">`, `aria-current="true"` on the active sub-item, `aria-current="page"` on the parent when its section is current. Current parent and current sub-item both get `bg-accent-soft text-accent font-semibold` (as Reminders today).
 - The routes stay `#/books` and `#/movies` (the phone tab ids). "Media" has no route of its own: its button opens the last used media tab. "Last used" is in memory, initialised from the launch tab if that is books or movies, else Books (no new storage).
 - Sub-items are 44px high (was 36 on the Reminders sub-items): iPad portrait is >= `md` and touch. Gap between sub-items 2px. Total sidebar height is about 400px, fits a 768px-high window.
-- New icon: one "shelf" glyph for Media (three upright books, same 24px stroke style as `BookIcon`/`FilmIcon`). It is the only new icon besides the share, add-to-home and GitHub glyphs in sections 9-10.
+- New icon: one "shelf" glyph for Media (three upright books, same 24px stroke style as `BookIcon`/`FilmIcon`). It is the only new icon besides the share and add-to-home glyphs in sections 9-11.
 - Labels (new key `nav.media`; the sub-items reuse `nav.books`, `nav.movies`):
 
 | Key | en | ru | uk |
@@ -89,7 +92,7 @@ One generic component replaces `RemindersTable`'s markup. Looks and behaviour ar
 
 | Column | Shows | Sortable | Visible |
 |---|---|---|---|
-| Title | thumbnail 42x56, title (2 lines), under it: author (below `lg` only), `Draft` neutral chip for drafts, pending-sync dot (Phase 10) | yes, A-Z first (default order, collator) | always |
+| Title | thumbnail 42x56, title (2 lines), under it: author (below `lg` only), `Draft` neutral chip for drafts, pending-sync dot (Phase 11) | yes, A-Z first (default order, collator) | always |
 | Author | author or em dash, truncated | yes, A-Z | `lg` |
 | Year | year or em dash | yes, newest first | always |
 | Rating | star + value (`4.3`), em dash if none | yes, highest first | `lg` |
@@ -157,9 +160,9 @@ Books  12 of 45                                                    [ + Add ]
 | No match | Header and toolbar stay ; the table is replaced by the existing "Nothing matches" state with Reset (clears search and filter). |
 | Loading | Header row and toolbar visible, no Add. The table shows its real header (buttons `disabled`, labels kept so nothing jumps) and 6 skeleton rows with the same geometry as real rows: thumb block 42x56 (media only, 72px rows) and two bars, value-column bars; `animate-pulse`, none under reduced motion; `aria-busy` on the section and `role="status"` with the existing loading label. |
 | Load error | No toolbar, no Add. State in place of the table: message, `Retry` (44px). Media adopts the Reminders wording split: online "Could not load. Retry." vs `*.loadError.offline` "You are offline. Check the connection and retry." (media currently has only the first). |
-| Offline (Phase 5 service worker serves the shell and images; data cache is Phase 10) | Until the cache exists, offline equals Load error above. With the cache (Phase 10): an amber banner above the toolbar, full table width, `rounded-md`, same banner component as the phone ("You are offline" + reassurance); table and Add stay usable. |
-| Sync pending (Phase 10) | Blue banner with spinner above the toolbar; rows with queued changes show a 8px `warn` dot after the title (with `sr-only` "Not synced yet"), in the Title cell's second line. |
-| Sync error (Phase 10) | Red banner `N changes could not sync` + Retry (44px) above the toolbar; affected rows show the same dot in `danger` with `sr-only` "Not synced". |
+| Offline (Phase 5 service worker serves the shell and images; data cache is Phase 11) | Until the cache exists, offline equals Load error above. With the cache (Phase 11): an amber banner above the toolbar, full table width, `rounded-md`, same banner component as the phone ("You are offline" + reassurance); table and Add stay usable. |
+| Sync pending (Phase 11) | Blue banner with spinner above the toolbar; rows with queued changes show a 8px `warn` dot after the title (with `sr-only` "Not synced yet"), in the Title cell's second line. |
+| Sync error (Phase 11) | Red banner `N changes could not sync` + Retry (44px) above the toolbar; affected rows show the same dot in `danger` with `sr-only` "Not synced". |
 | Mutation failure | Existing toast, centered on the content column. A failed delete keeps the row. |
 | Push denied | Not a list state: Settings row chip "Blocked" (design-system section 3). Hidden here. |
 
@@ -173,6 +176,8 @@ Already a centered dialog from `md` (`max-w-lg`, max 85dvh, own scroll, footer p
 
 ## 10. Signed-out screen (the app shell without access)
 
+**Update 2026-12-02 (portal-integration, details in `shell-portal.md` section 8):** the sign-in button is a neutral "Sign in" (`bg-accent text-on-accent`, no GitHub mark, links to `/oauth2/authorization/idp`); `login.signIn` becomes Sign in / Войти / Увійти; `login.note` drops its GitHub sentence; from `md` a decorative inert brand strip of the real header's height sits above the decorative sidebar.
+
 Owner idea (2026-11-20), replacing the standalone sign-in page: when signed out the app looks like the app, with a locked main panel. No mock or dev login, no email form, one action. The device locale applies (no language switcher: the locale is fixed at sign-up and changeable in Settings later).
 
 ```
@@ -181,11 +186,11 @@ phone (390): panel only             desktop (1440)
 |                       |           | (dimmed) |                               |
 |                       |           | Media    |         [icon 192]            |
 |     [icon 160]        |           |  Books   |   Sign in to get access.      |
-|                       |           |  Movies  |   [(gh) Sign in with GitHub ] |
+|                       |           |  Movies  |        [   Sign in   ]       |
 |  Sign in to get       |           | Reminders|   First time here? ...        |
 |  access.              |           |  ...     |   Install the app             |
-| [(gh) Sign in with    |           | Settings |                               |
-|        GitHub]        |           +----------+-------------------------------+
+|    [  Sign in  ]      |           | Settings |                               |
+|                       |           +----------+-------------------------------+
 |  First time ...       |            sidebar: aria-hidden + inert, no <nav>
 |     Install the app   |
 +-----------------------+
@@ -194,16 +199,16 @@ phone (390): panel only             desktop (1440)
 Honest opinion on the idea: it is sound from `md` up and a poor fit on phones; do it with the rules below. It removes a screen and a card, gives the user the same spatial frame before and after sign-in, and costs almost nothing because the sidebar already exists. The pitfalls, and how this spec closes them:
 - **Accessibility**: a dimmed sidebar must not read as navigation. It is rendered as decoration only: no `<nav>`, no buttons or links, `aria-hidden="true"` and `inert` (not focusable, not announced, not clickable), labels shown at 40% opacity. Screen-reader and keyboard users meet only `main` with the heading and the button. Dimmed text is exempt from AA contrast as an inactive, non-interactive decoration, but it must not carry meaning.
 - **Phones**: no tab bar. Four dead tabs would mislead (they look tappable, and iOS users have no hover to learn otherwise), and they would cost 56px plus the bottom inset for nothing. The phone shows the panel alone, centered. The shell-as-signal argument only holds where the sidebar is a calm side element, which is `md` up.
-- **Deep link while signed out** (`#/movies`, `#/reminders/licenses`): the hash is left untouched and ignored (no redirect, no rewrite, the tab memory is not written). It does not survive the GitHub round trip (the callback returns to the site root), so after sign-in the stored last tab applies. Restoring the hash would need a pre-login `sessionStorage` entry; not worth it for Phase 5. Reminder notifications (Phase 9) open a deep link in the installed app, where the session normally exists.
+- **Deep link while signed out** (`#/movies`, `#/reminders/licenses`): the hash is left untouched and ignored (no redirect, no rewrite, the tab memory is not written). It does not survive the IdP round trip (the callback returns to the site root), so after sign-in the stored last tab applies. Restoring the hash would need a pre-login `sessionStorage` entry; not worth it for Phase 5. Reminder notifications (Phase 10) open a deep link in the installed app, where the session normally exists.
 - **Flash of shell before `/me` resolves**: the shell, including the dimmed sidebar, appears only after `/me` answers 401. While `/me` is pending the existing splash stays (same background). The splash uses the same icon at the same size and centered position as the panel, so splash to signed-out panel only adds the text and button below the icon (no jump), and splash to the real shell for signed-in users never shows a ghost sidebar.
-- **Installed iOS app**: it has its own cookie jar, so a user who signed in in Safari must sign in again in the installed app; the signed-out panel keeps the Install link and the note in section 11 for that reason, and the OAuth return into the standalone app is one of the post-deploy iPhone checks in `TODO.md`.
+- **Installed iOS app**: it has its own cookie jar, so a user who signed in in Safari must sign in again in the installed app; the signed-out panel keeps the Install link and the note in section 11 for that reason, and the OIDC return into the standalone app is one of the post-deploy iPhone checks in `TODO.md`.
 - Recommendation: build exactly this (panel plus decorative sidebar from `md`, panel only below it). Do not build a "preview" of real content or a dead tab bar.
 
 - **Layout**: the panel is the shell's main area: `min-h-dvh`, content centered both ways in a column `max-w-sm` (24rem), safe-area paddings kept (`pt-safe pb-safe px-safe`); from `md` the area is the viewport minus the 14rem decorative sidebar (same widths and borders as the real one, so the layout does not move after sign-in). No card on either size: the panel is flat on `bg`.
 - **Icon**: the iOS app icon artwork (architect's asset, the same file family as the manifest icons), a decorative `<img alt="">` 160px on phones, 192px from `md`, centered, with the tile's own rounded corners, no shadow, no text wordmark next to it (the artwork carries the name; the page has a visually hidden `h1` "RWX"). The loading splash uses this same icon at the same size and position with a spinner under it (replaces the bare "RWX" text in `App.tsx`).
 - **Line**: one short line under the icon, `text-sheet font-semibold` centered, wraps: `login.required` en "Sign in to get access." ru "Войдите, чтобы получить доступ." uk "Увійдіть, щоб отримати доступ." (replaces the tagline).
-- **Button**: full width of the column (on phones the width of the panel column, which is the screen minus the gutters), `min-h-12` (48), `rounded-md`, `bg-ink text-bg` (neutral and recognisable as the GitHub button; contrast about 16:1 in light and dark; accent orange stays the in-app action colour), the GitHub mark (20px inline SVG, `currentColor`, `aria-hidden`) + `login.signIn` ("Sign in with GitHub" / "Войти через GitHub" / "Увійти через GitHub"). It is a plain `<a href="/oauth2/authorization/github">`, unchanged. Focus: global ring. A long ru/uk label wraps (`min-height`, never fixed).
-- **Note** under it, `text-foot text-ink-2`: `login.note` en "First time here? Signing in creates your account. RWX uses GitHub only to sign you in." ru "Впервые здесь? Вход создаст аккаунт. RWX использует GitHub только для входа." uk "Вперше тут? Вхід створить обліковий запис. RWX використовує GitHub лише для входу." (the second sentence must match the OAuth scopes, see open question 5).
+- **Button**: full width of the column (on phones the width of the panel column, which is the screen minus the gutters), `min-h-12` (48), `rounded-md`, `bg-accent text-on-accent`, no provider mark, label `login.signIn` ("Sign in" / "Войти" / "Увійти"). It is a plain `<a href="/oauth2/authorization/idp">`. Focus: global ring. A long ru/uk label wraps (`min-height`, never fixed).
+- **Note** under it, `text-foot text-ink-2`: `login.note` en "First time here? Signing in creates your account." ru "Впервые здесь? Вход создаст аккаунт." uk "Вперше тут? Вхід створить обліковий запис."
 - **Install link** (section 11): a text button `text-accent text-body min-h-11` "Install the app", shown only where install is possible and the app is not installed. Reason it is here: on iOS the installed app has its own cookie jar, so users who sign in in Safari first must sign in again; installing before signing in avoids that.
 - **States**: *error* (`?error`): the existing `role=alert` `danger-bg` / `danger` box above the button, `login.error`. *Offline* (`navigator.onLine` false): a `warn-bg` / `warn` notice "You are offline. Connect to sign in." (`login.offline`; ru "Вы не в сети. Подключитесь, чтобы войти."; uk "Ви не в мережі. Підключіться, щоб увійти.") and the button `aria-disabled` at 60% opacity. *Redirecting*: after the click the glyph is replaced by a 18px spinner and the button is `aria-disabled` (prevents double clicks); restored on `pageshow` (Back from bfcache). *Loading* (the `/me` check): the splash (icon + spinner, above). *Server unreachable* (`/me` fails, not 401): the existing "Can't reach the server" + Retry in the same panel, without the sidebar decoration. Empty, sync and push states do not apply.
 - **Dark and light**: tokens only; the decorative sidebar uses `surface` and `ink-2` at reduced opacity, the icon artwork is the architect's variant for dark if one exists, otherwise the same file.
@@ -218,7 +223,7 @@ Where it appears (nowhere else, no banners, no popups, no nagging):
    - Any other browser: the row is not shown (no instructions we cannot verify).
    Row subtitle (`text-foot text-ink-2`, wraps): "Opens full screen like an app. On iPhone, reminder notifications need it." (ru "Открывается на весь экран как приложение. На iPhone уведомления о напоминаниях работают только так."; uk "Відкривається на весь екран як застосунок. На iPhone сповіщення про нагадування працюють лише так.").
 2. **Signed-out panel**: the same text button, same platform logic. This Settings "App" group plus Sheet walkthrough is the only install UI (decided by the owner; the architect's pwa-install design points here).
-3. **Notifications row in Settings** (Phase 9): the "Not installed" state's action opens this same dialog (already specified in `design-system.md`).
+3. **Notifications row in Settings** (Phase 10): the "Not installed" state's action opens this same dialog (already specified in `design-system.md`).
 
 **Dialog** (the `Sheet` component: bottom sheet on phones, centered dialog from `md`; content height; header Close/Done as every sheet): title "Add RWX to your Home Screen" (ru "Добавьте RWX на экран «Домой»", uk "Додайте RWX на екран «Додому»"; wraps to 2 lines). Body is an `<ol>` of three steps, each row: a 28px number disc (`bg-accent-soft text-accent`, `text-chip font-semibold`), the text (`text-body`, wraps), and a 24px glyph at the right in `text-accent` (Share square-and-arrow, plus-in-square, check), `aria-hidden`. No screenshots (they drift with iOS versions and cost localisation).
 
@@ -242,7 +247,7 @@ States: nothing loads, so empty/loading/offline/sync/push-denied do not apply; t
 2. "Recently changed" survives only as the Updated column at 1280px and up; between 768 and 1279 there is no way to sort by it. Default: accept (it is mainly a phone need), the alternative is giving up the Rating column at `lg` to fit Updated.
 3. Table name buttons show the keyboard focus ring, unlike cards. Default: ring on (keyboard only).
 4. The FAB is replaced by the header Add button from `md` up, on Reminders too. Default: yes.
-5. The sign-in note claims GitHub is used only to sign in. Confirm the OAuth scopes (assumed read-only profile and email); otherwise drop the second sentence.
+5. Retired 2026-12-02: the note no longer mentions GitHub (`shell-portal.md` section 8).
 (Questions 1-4 and 6 are unanswered by the owner; the defaults stand.)
 6. Sidebar label "Медиа" / "Медіа" for the group. Default: as written; "Медиатека" is nicer but longer.
 
@@ -253,7 +258,7 @@ States: nothing loads, so empty/loading/offline/sync/push-denied do not apply; t
 3. **`Cover` component and placeholders**: the four `2x` PNGs, `<picture>` dark/light, ring, broken-image fallback, used by cards, detail, add results; `CoverLink` wraps it. Visible on phones too.
 4. **Media table**: `BooksTable` / `MoviesTable` column sets (section 4), status and heart buttons, Title cell with thumb and second line, wide branch of `ListScreen` (page header with Add, toolbar, no Sort, FAB hidden from `md`), the states of section 8, focus after delete, row fade; tests at jsdom (`matchMedia` mocked).
 5. ~~Hover poster~~: dropped (owner decision 2026-11-20).
-6. **Signed-out screen and splash** (needs the architect's icon): section 10, decorative inert sidebar from `md` (no tab bar on phones), GitHub mark, offline/redirecting states, `login.*` strings.
+6. **Signed-out screen and splash** (needs the architect's icon): section 10, decorative inert sidebar from `md` (no tab bar on phones), neutral Sign in button, offline/redirecting states, `login.*` strings.
 7. **Install**: `useInstall()` (standalone detection, iOS detection, `beforeinstallprompt` capture, `appinstalled`), the dialog, Settings "App" group, sign-in link; strings verified on a real iPhone in each language.
 8. **Width and locale pass**: check 768 / 1024 / 1440 / 1920 in en, ru, uk, light and dark, keyboard walk-through (Tab, arrows, Escape), and fix overflow found; no new features.
 (Settings is task 9, section 15.)
@@ -272,7 +277,7 @@ Picture: `docs/design/prototypes/settings-desktop.html` (real tokens, sample sou
 5. **Row grammar at `md`+** (all existing strings):
    - Select rows (Language, Timezone): label left, the value in secondary ink with a chevron, right aligned: exactly the phone row at every width (owner, 2026-11-20: the filled control touched the row borders and looked worse). **Focus**: no outline at any width (the orange border after a mouse pick looked wrong). Long timezone names truncate; the full value is in the open list.
    - Action rows (Sign out, Use device timezone, Keep UTC, Export, Delete account, Install): centered as on the phone (owner, 2026-11-20), full-row hit targets, same colours (accent, danger for Delete, ink for Sign out).
-   - Account identity row: unchanged (avatar 44, name `break-words`).
+   - Account identity row: removed in Phase 7 (`portal-integration`): the profile menu of the shell header shows who is signed in and offers Sign out; phones, which have no header, get a Sign out row at the end of Settings.
 6. **Sources: a row family aligned with the shared tables, minus sorting.** Per type a sub-heading line (`text-foot font-semibold text-ink-2`, existing `sources.books` / `sources.movies`), then one row per source, 52px min:
 
 ```
@@ -289,7 +294,7 @@ md and up: one line, name | state | key button
    - **State** (text, not just colour): ready = seen-green + check glyph + "Available"; unavailable = danger + **new 16px alert-circle glyph** + "Needs an API key" (today colour and wording alone). A default that cannot be used keeps the warn second line "Default . add a key or switch" under the name.
    - **Key action on desktop is an explicit text button** (`text-accent font-semibold min-h-11 px-3 rounded-md hover:bg-surface-2`, label `sources.keySave` when none is saved, `sources.keyReplace` when saved; the phone keeps state plus chevron as one tap target). It opens the existing key dialog; Remove key stays inside the dialog (a destructive action is not exposed in the list). Sources without a key have no button (an empty reserved cell, so statuses align across rows).
    - **Unavailable**: nothing is greyed out or hidden; the row remains selectable as default (the server allows it and the hint explains), the key button is the way out. The accessible name of the key button includes the source: `aria-label` = "Save key, TMDb" (pattern `{action}, {source}`), because five identical "Save key" buttons are otherwise indistinguishable in a screen reader's button list.
-   - **States**: loading = group card with the spinner row (as now); load error = message left, Retry text button right (44px) on one line; empty type = group not rendered (as now); `setDefault` failure = the existing danger strip inside the type block; offline = same as load error until the settings cache exists (Phase 10), key and default changes need the server and show their existing inline errors; sync-pending/sync-error: not applicable to Settings (server-only writes); push-denied: not a Sources state (Notifications row, Phase 9, same row grammar: label left, state chip, action right).
+   - **States**: loading = group card with the spinner row (as now); load error = message left, Retry text button right (44px) on one line; empty type = group not rendered (as now); `setDefault` failure = the existing danger strip inside the type block; offline = same as load error until the settings cache exists (Phase 11), key and default changes need the server and show their existing inline errors; sync-pending/sync-error: not applicable to Settings (server-only writes); push-denied: not a Sources state (Notifications row, Phase 10, same row grammar: label left, state chip, action right).
 7. **Key dialog at desktop**: same `ConfirmDialog` (centered from `md`), width raised to `max-w-md` (28rem) for this dialog so the long placeholder "New key (replaces the saved one)" and the help link do not wrap; title, input, reserved error line, help link, Remove icon, Cancel and Save/Replace unchanged. Opens from the row's key button; **focus returns to that button on close** (today it returns to the opener only if the row is still mounted: the row stays mounted, so keep the ref and use `focusQuietly`). Escape cancels, Enter submits (existing). The page behind is `inert` (existing dialog behaviour).
 8. **Focus order** (a plain tab walk): sidebar, then per group top to bottom; in Sources per type one stop on the radio group then per row the key button; Install and the delete dialog unchanged. Ring: global 2px accent; the card has `overflow-hidden`, which would clip it on full-row buttons, so those (action rows, install row) use the inset ring (`outline-offset: -2px`, as table buttons in section 3); selects, radios and the key button sit inside the row padding and keep the normal offset.
 9. **Dark and light**: tokens only; the new surface fill is `surface-2` for selects (as the key input); hairlines `separator`; contrast as the existing pairs (accent on surface 4.9:1 light / 7+:1 dark in `design-system.md`; `seen`, `danger`, `warn` on `surface` are the same pairs the phone rows use).

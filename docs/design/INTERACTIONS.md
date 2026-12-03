@@ -14,7 +14,7 @@ User flows and edge cases. Visual tokens, components and the state table are in 
 - While results change, taps on rows are ignored for 300 ms (the draft row moves); while an add is pending the field and the info buttons are disabled. The info button opens a preview sheet whose Add button is pinned at the bottom; the add sheet and the list beneath are inert while it is open.
 - With the keyboard up the sheet sizes to the visual viewport, so the results and the draft row stay reachable.
 
-**Navigation**: below 768px a bottom tab bar (Books, Movies, Reminders, Settings), from 768px a left sidebar (Media with Books / Movies, Reminders with Subscriptions / Licenses, Settings; see `desktop.md`); both use the `#/books` style hash, so the Back gesture, reloads and the stored last tab behave identically, and tapping the current entry scrolls to the top.
+**Navigation**: below 768px a bottom tab bar (Books, Movies, Reminders, Settings), from 768px a left sidebar (Media with Books / Movies, Reminders with Subscriptions / Licenses, Settings; see `desktop.md`); both use the `#/books` style hash, so the Back gesture, reloads and the stored last tab behave identically, and tapping the current entry scrolls to the top. From 768px the sidebar sits under the portal header (RWX logo, app switcher, profile menu with Sign out); the sidebar's Media and Reminders rows only expand or collapse, the leaves navigate; phones have no header, switcher or drawer (Sign out stays in Settings; a phone redesign is a later item). The skip link focuses `main` and never changes the route. Specification: `shell-portal.md`.
 
 **Sheets and dialogs**: the detail, add, preview, filter, sort and More views are bottom sheets on phones and centered dialogs from 768px; behaviour (focus moves in, Tab stays inside, Escape and the scrim close, focus returns to the opener) is the same. The delete confirmation is a centered dialog everywhere.
 
@@ -30,7 +30,7 @@ User flows and edge cases. Visual tokens, components and the state table are in 
 
 **Filter and sort**: the filter sheet is tri-state (Any, Only, Hide) and applies live; the footer shows the result count. Reset returns to the default (seen hidden). Filter and sort are device-local, not synced.
 
-**Renew a reminder** (Reminders tab, two taps): open the reminder, tap Renew. Enabled only for renewable types; the expiry advances by one period and a toast confirms. In Phase 4 the app waits for the server (no optimistic update, nothing is rescheduled; notifications arrive in Phase 9), see `reminders.md`. The same button is the only path from a push notification, because iOS Web Push has no action buttons: tapping the notification opens the reminder, the user taps Renew.
+**Renew a reminder** (Reminders tab, two taps): open the reminder, tap Renew. Enabled only for renewable types; the expiry advances by one period and a toast confirms. In Phase 4 the app waits for the server (no optimistic update, nothing is rescheduled; notifications arrive in Phase 10), see `reminders.md`. The same button is the only path from a push notification, because iOS Web Push has no action buttons: tapping the notification opens the reminder, the user taps Renew.
 
 ## Offline and sync
 

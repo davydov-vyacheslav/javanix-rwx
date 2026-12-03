@@ -1,0 +1,260 @@
+<!doctype html>
+<!-- Portal shell (docs/design/shell-portal.md). Plain CSS on the real RWX tokens (theme.css) plus a COPY of the rules of
+     @davydov-vyacheslav/widgets src/styles.css that the shell uses (header, popovers, switcher, profile menu, nav tree).
+     No build. Open at 390 (phone: tab bar, no header), 768 and 1280 (widgets shell).
+     Query: ?model=contained (default, the decision) | page (the widgets' own page scroll, for comparison)
+            ?lang=en|ru|uk   ?theme=light|dark   ?tab=books|licenses|settings (current nav leaf, cosmetic)
+     Prototype only: one DOM, switched by media queries; production renders two trees (shell-portal.md section 1).
+     Written without a browser: not yet rendered at 390 / 768 / 1280. -->
+<html lang="en" data-model="contained">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>RWX portal shell</title>
+<link rel="stylesheet" href="../../../frontend/src/theme.css">
+<style>
+/* ---- copy of the widgets stylesheet rules used here (names and values unchanged) ---- */
+:root{
+  --pw-bg:var(--bg,#f2f2f7);--pw-surface:var(--surface,#fff);--pw-surface-2:var(--surface-2,#e9e9ee);
+  --pw-fg:var(--text,var(--fg,#111114));--pw-fg-2:var(--text-2,var(--muted,#5a5a62));
+  --pw-line:var(--separator,var(--line,#d4d4da));--pw-accent:var(--accent,#0a5cd6);
+  --pw-on-accent:var(--on-accent,var(--accent-fg,#fff));
+  --pw-accent-soft:var(--accent-soft,color-mix(in srgb,var(--pw-accent) 14%,transparent));
+  --pw-sidebar-w:14rem;--pw-header-h:3.5rem;--pw-radius:12px;--pw-radius-sm:8px;
+  --pw-shadow:0 8px 28px rgba(0,0,0,.18);--pw-ease:cubic-bezier(.32,.72,0,1)}
+.pw,.pw *,.pw *::before,.pw *::after{box-sizing:border-box}
+.pw{font-size:15px;line-height:20px;color:var(--pw-fg)}
+.pw :focus-visible{outline:2px solid var(--pw-accent);outline-offset:2px}
+.pw-sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.pw-shell{min-height:100dvh;background:var(--pw-bg)}
+.pw-frame{position:relative;display:flex;flex-direction:column;min-height:100dvh}
+.pw-skip{position:absolute;top:-4rem;left:.5rem;z-index:60;padding:.75rem 1rem;border-radius:var(--pw-radius-sm);background:var(--pw-accent);color:var(--pw-on-accent);font-weight:600;text-decoration:none}
+.pw-skip:focus{top:.5rem}
+.pw-body{display:flex;flex:1 1 auto;min-height:0}
+.pw-main{flex:1 1 auto;min-width:0}
+.pw-sidebar{position:sticky;top:calc(var(--pw-header-h) + env(safe-area-inset-top));align-self:flex-start;flex:none;width:var(--pw-sidebar-w);max-height:calc(100dvh - var(--pw-header-h) - env(safe-area-inset-top));overflow-y:auto;padding:.5rem;border-right:1px solid var(--pw-line);background:var(--pw-surface)}
+.pw-header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:.5rem;min-height:calc(var(--pw-header-h) + env(safe-area-inset-top));padding:env(safe-area-inset-top) calc(env(safe-area-inset-right) + .75rem) 0 calc(env(safe-area-inset-left) + .75rem);border-bottom:1px solid var(--pw-line);background:var(--pw-surface)}
+.pw-brand{display:flex;flex:1 1 auto;align-items:center;gap:.5rem;min-width:0}
+.pw-logo{display:inline-flex;flex:none;width:1.75rem;height:1.75rem}
+.pw-logo>*{width:100%;height:100%;border-radius:7px}
+.pw-title{overflow:hidden;font-size:17px;font-weight:600;line-height:22px;text-overflow:ellipsis;white-space:nowrap}
+.pw-header-end{display:flex;flex:none;align-items:center;gap:.25rem}
+.pw-iconbtn,.pw-profile-btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;border-radius:var(--pw-radius);background:transparent;color:inherit;font:inherit;cursor:pointer}
+.pw-iconbtn:active,.pw-profile-btn:active{background:var(--pw-surface-2)}
+@media (hover:hover){.pw-iconbtn:hover,.pw-profile-btn:hover{background:var(--pw-surface-2)}}
+.pw-popover{position:relative}
+.pw-panel{position:absolute;top:calc(100% + .25rem);right:0;z-index:30;min-width:14rem;max-width:min(22rem,calc(100vw - 1rem));padding:.5rem;border:1px solid var(--pw-line);border-radius:var(--pw-radius);background:var(--pw-surface);box-shadow:var(--pw-shadow);animation:pw-pop 120ms var(--pw-ease)}
+@keyframes pw-pop{from{opacity:0;transform:translateY(-4px)}}
+.pw-apps-list,.pw-nav-list{margin:0;padding:0;list-style:none}
+.pw-app{display:flex;align-items:center;gap:.75rem;min-height:44px;padding:.5rem;border-radius:var(--pw-radius-sm);color:inherit;text-decoration:none}
+.pw-app[aria-current='true']{background:var(--pw-surface-2);font-weight:600}
+.pw-app[aria-current='true']::after{content:'';flex:none;width:8px;height:8px;margin-inline-start:auto;border-radius:50%;background:var(--pw-accent)}
+.pw-app-icon,.pw-avatar{flex:none;width:32px;height:32px;object-fit:cover}
+.pw-app-icon{border-radius:var(--pw-radius-sm)}
+.pw-avatar{border-radius:50%}
+.pw-app-icon--letter,.pw-avatar--letter{display:inline-flex;align-items:center;justify-content:center;background:var(--pw-accent);color:var(--pw-on-accent);font-weight:700}
+.pw-app-text{display:flex;flex-direction:column;min-width:0}
+.pw-app-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pw-app-desc,.pw-foot{font-size:13px;line-height:18px;color:var(--pw-fg-2)}
+.pw-profile-head{display:flex;align-items:center;gap:.75rem;margin-bottom:.25rem;padding:.5rem;border-bottom:1px solid var(--pw-line)}
+.pw-profile-who{display:flex;flex-direction:column;min-width:0}
+.pw-profile-name{overflow:hidden;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.pw-menu{display:flex;flex-direction:column}
+.pw-menuitem,.pw-nav-item{appearance:none;display:flex;align-items:center;width:100%;min-height:44px;padding:.5rem;border:0;border-radius:var(--pw-radius-sm);background:transparent;color:inherit;font:inherit;text-align:start;text-decoration:none;cursor:pointer}
+.pw-menuitem:hover,.pw-menuitem:focus-visible,.pw-nav-item:hover{background:var(--pw-surface-2)}
+.pw-nav-item{gap:.5rem;padding-inline:.75rem}
+.pw-nav-item[aria-current='page']{background:var(--pw-accent-soft);color:var(--pw-accent);font-weight:600;box-shadow:inset 3px 0 0 var(--pw-accent)}
+.pw-nav-group{font-weight:600}
+.pw-nav-icon{display:inline-flex;flex:none}
+.pw-nav-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pw-chevron{display:inline-flex;flex:none;margin-inline-start:auto;transition:transform 120ms}
+.pw-chevron[data-open='true']{transform:rotate(90deg)}
+.pw-nav-sub{padding-inline-start:.75rem}
+
+/* ---- RWX interim overrides (shell-portal.md section 4): contained scroll model. Always on for the phone region. ---- */
+html[data-model=contained] .pw-shell{height:100dvh;overflow:hidden}
+html[data-model=contained] .pw-frame{height:100dvh;min-height:0}
+html[data-model=contained] .pw-main{overflow-y:auto;overscroll-behavior:contain;min-height:0;padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom);scrollbar-gutter:stable}
+html[data-model=page]{--stick:var(--pw-header-h)}
+html[data-model=contained]{--stick:0px}
+
+/* ---- prototype page content (stands in for RWX screens) ---- */
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+button{font:inherit;color:inherit}
+.col{max-width:64rem;margin:0 auto;padding:0 16px 24px}
+h1{margin:0;padding-top:8px;font-size:30px;line-height:36px;font-weight:700}
+.bar{display:flex;gap:8px;align-items:center;height:56px;padding-bottom:12px}
+.field{flex:1;max-width:24rem;min-width:8rem;height:44px;border:0;border-radius:12px;background:var(--surface-2);color:var(--text);padding:0 12px;font-size:16px}
+.btn{min-height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--surface-2);color:var(--text-2);font-weight:600}
+.btn.on{background:var(--accent-soft);color:var(--accent)}
+.btn.add{background:var(--accent);color:var(--on-accent);margin-left:auto}
+.note{font-size:13px;line-height:18px;color:var(--text-2);padding:4px 0 12px}
+.note a{color:var(--accent)}
+table{width:100%;border-collapse:separate;border-spacing:0;background:var(--surface);border-radius:16px;text-align:left}
+th{position:sticky;top:var(--stick);z-index:10;background:var(--surface);border-bottom:.5px solid var(--separator);height:44px;padding:0 12px;font-size:13px;font-weight:600;color:var(--text-2);white-space:nowrap}
+th:first-child{border-top-left-radius:16px}th:last-child{border-top-right-radius:16px}
+td{height:72px;padding:0 12px;border-bottom:.5px solid var(--separator);color:var(--text-2);white-space:nowrap}
+td:first-child{color:var(--text);font-weight:600;white-space:normal}
+.thumb{display:inline-block;vertical-align:middle;width:42px;height:56px;border-radius:8px;background:var(--surface-2);margin-right:12px}
+.badge{display:inline-block;height:16px;line-height:16px;padding:0 8px;border-radius:999px;background:var(--planned-bg);color:var(--planned);font-size:10px;font-weight:500}
+.hide-sm{display:none}
+@media (min-width:1024px){.hide-sm{display:table-cell}}
+.toast{position:fixed;left:var(--pw-sidebar-w);right:0;bottom:calc(env(safe-area-inset-bottom) + 1.5rem);z-index:50;display:none;justify-content:center;padding:0 16px;pointer-events:none}
+.toast.show{display:flex}
+.toast>div{pointer-events:auto;background:var(--surface-2);color:var(--text);font-weight:500;border-radius:12px;min-height:44px;display:flex;align-items:center;padding:0 16px}
+
+/* ---- phone (< 768): no header, no sidebar, tab bar ---- */
+.tabbar{display:none}
+@media (max-width:767.98px){
+  .pw-header,.pw-sidebar,.pw-skip,.toast{display:none}
+  .toast.show{display:flex;left:0;bottom:calc(env(safe-area-inset-bottom) + 5rem)}
+  html[data-model=page] .pw-shell{height:100dvh;overflow:hidden}
+  html[data-model=page] .pw-frame{height:100dvh;min-height:0}
+  html[data-model=page] .pw-main{overflow-y:auto;min-height:0}
+  .pw-main{padding-top:env(safe-area-inset-top)}
+  .tabbar{display:block;flex:none;border-top:.5px solid var(--separator);background:var(--tab-bg);padding-bottom:env(safe-area-inset-bottom)}
+  .tabbar ul{display:flex;margin:0;padding:0;list-style:none}
+  .tabbar li{flex:1;min-width:0}
+  .tabbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;min-height:56px;border:0;background:none;font-size:11px;color:var(--text-2)}
+  .tabbar button[aria-current=page]{color:var(--accent);font-weight:600}
+  .tabbar span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .wide-only{display:none}
+}
+svg{display:block}
+</style>
+</head>
+<body>
+<div class="pw pw-shell">
+  <div class="pw-frame">
+    <a class="pw-skip" href="#main" data-i="skip">Skip to content</a>
+    <header class="pw pw-header">
+      <div class="pw-brand">
+        <span class="pw-logo" aria-hidden="true"><img src="../../../frontend/public/icon-192.png" alt=""></span>
+        <span class="pw-title">RWX</span>
+      </div>
+      <div class="pw-header-end">
+        <div class="pw pw-popover" id="sw">
+          <button class="pw-iconbtn" type="button" data-i-label="apps" aria-expanded="false" aria-label="Apps">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6" cy="6" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="12" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+          </button>
+          <nav class="pw-panel" hidden aria-label="Apps">
+            <ul class="pw-apps-list">
+              <li><a class="pw-app" href="#" aria-current="true"><span class="pw-app-icon pw-app-icon--letter" aria-hidden="true">R</span><span class="pw-app-text"><span class="pw-app-name">RWX</span><span class="pw-app-desc">Books, films, reminders</span></span></a></li>
+              <li><a class="pw-app" href="#"><span class="pw-app-icon pw-app-icon--letter" aria-hidden="true">S</span><span class="pw-app-text"><span class="pw-app-name">Skill Tree</span><span class="pw-app-desc">Skills and goals</span></span></a></li>
+            </ul>
+          </nav>
+        </div>
+        <div class="pw pw-popover" id="pf">
+          <button class="pw-profile-btn" type="button" aria-expanded="false" aria-haspopup="menu" aria-label="Account: Ada Lovelace">
+            <span class="pw-avatar pw-avatar--letter" aria-hidden="true">A</span>
+          </button>
+          <div class="pw-panel" hidden>
+            <div class="pw-profile-head">
+              <span class="pw-avatar pw-avatar--letter" aria-hidden="true">A</span>
+              <div class="pw-profile-who"><span class="pw-foot" data-i="signedInAs">Signed in as</span><span class="pw-profile-name">Ada Lovelace</span></div>
+            </div>
+            <div class="pw-menu" role="menu"><button class="pw-menuitem" role="menuitem" type="button" data-i="signOut">Sign out</button></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="pw-body">
+      <aside class="pw-sidebar wide-only">
+        <nav class="pw pw-nav" aria-label="Navigation">
+          <ul class="pw-nav-list" id="nav"></ul>
+        </nav>
+      </aside>
+      <main id="main" class="pw-main">
+        <div class="col">
+          <h1 id="h1">Books</h1>
+          <div class="bar">
+            <input class="field" type="search" data-i-ph="search" placeholder="Search books">
+            <button class="btn on" type="button" data-i="filters">Filters 1</button>
+            <button class="btn add wide-only" type="button" id="toastBtn" data-i="add">Add</button>
+          </div>
+          <p class="note"><span data-i="hint">Scroll this list: the table header stays flush under the shell header.</span>
+            <a href="?model=contained" data-model-link>contained</a> |
+            <a href="?model=page" data-model-link>page</a> |
+            <a href="?lang=ru">ru</a> <a href="?lang=uk">uk</a> <a href="?lang=en">en</a> |
+            <a href="?theme=dark">dark</a> <a href="?theme=light">light</a></p>
+          <table>
+            <thead><tr><th data-i="cTitle">Title</th><th class="hide-sm" data-i="cAuthor">Author</th><th data-i="cYear">Year</th><th data-i="cStatus">Status</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+
+    <nav class="tabbar" aria-label="Navigation">
+      <ul id="tabs"></ul>
+    </nav>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"><div data-i="toast">Saved</div></div>
+
+<script>
+const q = new URLSearchParams(location.search);
+const lang = ['ru','uk'].includes(q.get('lang')) ? q.get('lang') : 'en';
+const model = q.get('model') === 'page' ? 'page' : 'contained';
+document.documentElement.lang = lang;
+document.documentElement.dataset.model = model;
+if (q.get('theme')) document.documentElement.dataset.theme = q.get('theme');
+const S = {
+  en:{skip:'Skip to content',apps:'Apps',signedInAs:'Signed in as',signOut:'Sign out',media:'Media',books:'Books',movies:'Movies',reminders:'Reminders',subs:'Subscriptions',lic:'Licenses',settings:'Settings',search:'Search books',filters:'Filters 1',add:'Add',cTitle:'Title',cAuthor:'Author',cYear:'Year',cStatus:'Status',planned:'Planned',toast:'Saved',hint:'Scroll this list: the table header stays flush under the shell header.'},
+  ru:{skip:'Перейти к содержимому',apps:'Приложения',signedInAs:'Вы вошли как',signOut:'Выйти',media:'Медиа',books:'Книги',movies:'Фильмы',reminders:'Напоминания',subs:'Подписки',lic:'Лицензии',settings:'Настройки',search:'Искать книги',filters:'Фильтры 1',add:'Добавить',cTitle:'Название',cAuthor:'Автор',cYear:'Год',cStatus:'Статус',planned:'Запланировано',toast:'Сохранено',hint:'Прокрутите список: заголовок таблицы остаётся под шапкой.'},
+  uk:{skip:'Перейти до вмісту',apps:'Застосунки',signedInAs:'Ви увійшли як',signOut:'Вийти',media:'Медіа',books:'Книги',movies:'Фільми',reminders:'Нагадування',subs:'Підписки',lic:'Ліцензії',settings:'Налаштування',search:'Шукати книги',filters:'Фільтри 1',add:'Додати',cTitle:'Назва',cAuthor:'Автор',cYear:'Рік',cStatus:'Статус',planned:'Заплановано',toast:'Збережено',hint:'Прокрутіть список: заголовок таблиці лишається під шапкою.'}
+}[lang];
+document.querySelectorAll('[data-i]').forEach(e => { e.textContent = S[e.dataset.i]; });
+document.querySelectorAll('[data-i-ph]').forEach(e => { e.placeholder = S[e.dataset.iPh]; });
+document.querySelectorAll('[data-i-label]').forEach(e => { e.setAttribute('aria-label', S[e.dataset.iLabel]); });
+document.querySelectorAll('.pw-panel[aria-label]').forEach(e => e.setAttribute('aria-label', S.apps));
+document.querySelectorAll('[data-model-link]').forEach(a => { a.href = '?model=' + a.textContent + '&lang=' + lang + (q.get('theme') ? '&theme=' + q.get('theme') : ''); });
+
+const ic = p => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
+const I = {
+  shelf: ic('<path d="M5 4v16M10 4v16M15 6l4 14"/>'),
+  book: ic('<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/>'),
+  film: ic('<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 5v14M16 5v14"/>'),
+  bell: ic('<path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z"/><path d="M10 21h4"/>'),
+  gear: ic('<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>')
+};
+const current = q.get('tab') || 'books';
+const chev = '<span class="pw-chevron" data-open="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>';
+const leaf = (id, label) => '<li><a class="pw-nav-item" href="#/' + id + '"' + (id === current ? ' aria-current="page"' : '') + '><span class="pw-nav-label">' + label + '</span></a></li>';
+const group = (icon, label, kids) => '<li><button type="button" class="pw-nav-item pw-nav-group" aria-expanded="true"><span class="pw-nav-icon">' + icon + '</span><span class="pw-nav-label">' + label + '</span>' + chev + '</button><div><ul class="pw-nav-list pw-nav-sub">' + kids + '</ul></div></li>';
+document.getElementById('nav').innerHTML =
+  group(I.shelf, S.media, leaf('books', S.books) + leaf('movies', S.movies)) +
+  group(I.bell, S.reminders, leaf('subscriptions', S.subs) + leaf('licenses', S.lic)) +
+  '<li><a class="pw-nav-item" href="#/settings"' + (current === 'settings' ? ' aria-current="page"' : '') + '><span class="pw-nav-icon">' + I.gear + '</span><span class="pw-nav-label">' + S.settings + '</span></a></li>';
+document.querySelectorAll('#nav .pw-nav-group').forEach(b => b.addEventListener('click', () => {
+  const open = b.getAttribute('aria-expanded') === 'true';
+  b.setAttribute('aria-expanded', String(!open));
+  b.nextElementSibling.hidden = open;
+  b.querySelector('.pw-chevron').dataset.open = String(!open);
+}));
+document.getElementById('tabs').innerHTML = [['books', I.book, S.books], ['movies', I.film, S.movies], ['reminders', I.bell, S.reminders], ['settings', I.gear, S.settings]]
+  .map(([id, icon, label]) => '<li><button type="button"' + (id === 'books' ? ' aria-current="page"' : '') + '>' + icon + '<span>' + label + '</span></button></li>').join('');
+
+const titles = ['Dune','Neuromancer','The Left Hand of Darkness','Solaris','Foundation','Hyperion','Snow Crash','Kindred','The Dispossessed','Ubik'];
+document.getElementById('rows').innerHTML = Array.from({length: 40}, (_, i) =>
+  '<tr><td><span class="thumb"></span>' + titles[i % titles.length] + '</td><td class="hide-sm">Author ' + (i + 1) + '</td><td>' + (1950 + i) + '</td><td><span class="badge">' + S.planned + '</span></td></tr>').join('');
+
+function popover(id) {
+  const root = document.getElementById(id), btn = root.querySelector('button'), panel = root.querySelector('.pw-panel');
+  btn.addEventListener('click', e => { e.stopPropagation(); closeAll(id); panel.hidden = !panel.hidden; btn.setAttribute('aria-expanded', String(!panel.hidden)); });
+}
+function closeAll(except) {
+  ['sw', 'pf'].forEach(id => { if (id !== except) { const r = document.getElementById(id); r.querySelector('.pw-panel').hidden = true; r.querySelector('button').setAttribute('aria-expanded', 'false'); } });
+}
+popover('sw'); popover('pf');
+document.addEventListener('click', () => closeAll());
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
+const toast = document.getElementById('toast');
+const showToast = () => { toast.classList.add('show'); setTimeout(() => toast.classList.remove('show'), 2500); };
+document.getElementById('toastBtn').addEventListener('click', showToast);
+document.querySelector('.tabbar')?.addEventListener('click', showToast);
+</script>
+</body>
+</html>

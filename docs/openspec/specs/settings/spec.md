@@ -1,28 +1,32 @@
 # Settings
 
-Account information, timezone and language. Notification preferences and install guidance are Phase 5 (install) and Phase 9 (notifications) work (`docs/openspec/changes/push-notifications/`). Data sources and the TMDb key are owned by `datasource`.
+Sources, timezone, language, app install, about and account data. Notification preferences and install guidance are Phase 5 (install) and Phase 10 (notifications) work (`docs/openspec/changes/push-notifications/`). Data sources and the TMDb key are owned by `datasource`.
 
 Contract: `api/openapi.yaml`. Schema: `V001`. Visuals: `docs/design/design-system.md`; flows: `docs/design/INTERACTIONS.md`.
 
 ## Requirements
 
 ### Requirement: Settings navigation
-Settings SHALL be a top-level entry next to Books and Movies (bottom tab bar on phones, left sidebar from 768px; see `media`, Navigation shell), reachable in one tap from any list. Settings SHALL be one screen with the sections Account, Sources, Language and timezone (one group, a row each), App (one row, only while not installed and installing is possible) and Account data in that order. On a wide screen the content column SHALL stay narrow and centered.
+Settings SHALL be a top-level entry next to Books, Movies and Reminders (bottom tab bar on phones, the sidebar of the shell from 768px; see `app-shell`), reachable in one tap from any list. Settings SHALL be one screen with the sections Sources, Language and timezone (one group, a row each), App (one row, only while not installed and installing is possible), About and Account data in that order, and on phones a Sign out row after them. On a wide screen the content column SHALL stay narrow and centered.
 
 #### Scenario: Reach Settings from a list
 - **WHEN** the user taps the Settings entry on any list
 - **THEN** the Settings screen is shown and the entry is marked current
 
-### Requirement: Account section
-Settings SHALL show the signed-in identity read-only (the display name and avatar from `/me`, initials when the avatar is missing or fails to load) and a "Sign out" action. Sign-out semantics belong to identity.
+### Requirement: Sign out
+Settings has no account block: who is signed in is shown by the profile menu of the shell header (wide screens), which offers Sign out too. Phones have no header, so Settings SHALL end with a "Sign out" row below Account data, shown only on phones (below 768px). Sign-out semantics belong to `identity` (local session ended, then the IdP end-session navigation). A failed sign-out SHALL show an inline error and keep the user signed in.
 
-#### Scenario: View account
-- **WHEN** the user opens Settings
-- **THEN** the name and avatar are shown with a Sign out button
+#### Scenario: Sign out on a phone
+- **WHEN** the user taps Sign out in Settings
+- **THEN** the session is cleared, the browser goes through the IdP end-session URL and the sign-in page is shown
 
-#### Scenario: Sign out
-- **WHEN** the user taps Sign out
-- **THEN** the session is cleared and the landing page is shown
+#### Scenario: No row on a wide screen
+- **WHEN** the viewport is 768px or wider
+- **THEN** Settings has no Sign out row (the profile menu has it)
+
+#### Scenario: Sign out fails
+- **WHEN** the logout request fails
+- **THEN** an error is shown and the user stays signed in
 
 ### Requirement: Account data section
 Settings SHALL offer "Export my data" (calls `GET /api/v1/me/export` and downloads the JSON) and "Delete account" (calls `DELETE /api/v1/me`). Delete account SHALL ask for confirmation in a dialog that states the deletion is permanent, and only on confirm delete, clear device-local app state and show the landing page. A failed export or delete SHALL show an inline error and change nothing.
@@ -86,7 +90,7 @@ The UI language SHALL be the stored user locale (always set, fixed at sign-up fr
 - **THEN** the UI keeps the previous language and shows an inline error
 
 ### Requirement: Install row
-Settings SHALL show an "App" group with one row, between Language and timezone and Account data, only while the app is not running installed (not `display-mode: standalone` and not `navigator.standalone`) and installing is possible. Where `beforeinstallprompt` was captured the row reads "Install app" and tapping it opens the browser's install prompt once (the row is hidden after a dismissal and on `appinstalled`); on iPhone and iPad without that event it reads "Add to Home Screen" and opens a three-step walkthrough sheet (Share, Add to Home Screen, Add); in any other browser the row is not shown. The event SHALL be captured from app start, not only while Settings is open. The row has no stored state and no server call. Layout and wording: `docs/design/desktop.md` section 11.
+Settings SHALL show an "App" group with one row, between Language and timezone and About, only while the app is not running installed (not `display-mode: standalone` and not `navigator.standalone`) and installing is possible. Where `beforeinstallprompt` was captured the row reads "Install app" and tapping it opens the browser's install prompt once (the row is hidden after a dismissal and on `appinstalled`); on iPhone and iPad without that event it reads "Add to Home Screen" and opens a three-step walkthrough sheet (Share, Add to Home Screen, Add); in any other browser the row is not shown. The event SHALL be captured from app start, not only while Settings is open. The row has no stored state and no server call. Layout and wording: `docs/design/desktop.md` section 11.
 
 #### Scenario: iPhone in Safari
 - **WHEN** a user opens Settings on an iPhone in Safari
@@ -145,4 +149,4 @@ Module `settings` SHALL own one settings record per user (IANA timezone default 
 - **THEN** the response is 400 and nothing changes
 
 ### Requirement: Published preferences
-The module SHALL publish `SettingsService.get(userId)` returning an immutable `UserSettingsView` (the stored locale is never empty; an unknown user is an error) for other modules. `UserTimezones` and `UserTimezoneChangedEvent` are not published yet: they return with the scheduler in Phase 9 (the reminders module of Phase 4 does not use the stored timezone on the server).
+The module SHALL publish `SettingsService.get(userId)` returning an immutable `UserSettingsView` (the stored locale is never empty; an unknown user is an error) for other modules. `UserTimezones` and `UserTimezoneChangedEvent` are not published yet: they return with the scheduler in Phase 10 (the reminders module of Phase 4 does not use the stored timezone on the server).

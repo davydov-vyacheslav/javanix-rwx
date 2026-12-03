@@ -1,6 +1,6 @@
 # offline-sync Specification
 
-> Phasing note: delivered in the offline sync phase (roadmap phase 10, after the first deploy; owner decision 2026-11-20), after `identity-github-oauth`, `media-core` and `media-search`; until then clients are online-first and the `/sync/*` endpoints are unused.
+> Phasing note: delivered in the offline sync phase (roadmap phase 11, after the first deploy; owner decision 2026-11-20), after `identity-github-oauth`, `media-core` and `media-search`; until then clients are online-first and the `/sync/*` endpoints are unused.
 
 Offline-first behaviour for the iOS-limited PWA: no Background Sync, evictable IndexedDB, server authoritative. The client keeps a cache and a mutation outbox; filters, sort and UI state are device-local and not synced.
 

@@ -2,7 +2,7 @@
 
 Subscriptions and licenses, online-first. Reuses the existing components (`Sheet`, `ConfirmDialog`, `Toast`, `SelectRow`, list page, card, tri-state row, filter sheet, swipe-to-delete) and the tokens in `frontend/src/theme.css`; nothing new visually except one shared segmented control (extracted from the former Movies `TypeSegments`). Rules: `docs/openspec/specs/reminders/spec.md` and `docs/openspec/changes/archive/reminders/design.md` section 8. Generic rules (safe areas, 44pt, focus, motion, sheets/dialogs from `md`) are in `design-system.md` and are not repeated.
 
-Out of this phase, so not designed: notification hint/banner, push-denied, sync-pending, sync-error, offline cache (Phase 9, and the offline sync phase 10). Prototype HTML is not extended (the existing `app.html` keeps Reminders disabled); this spec is the reference.
+Out of this phase, so not designed: notification hint/banner, push-denied, sync-pending, sync-error, offline cache (Phase 10, and the offline sync phase 11). Prototype HTML is not extended (the existing `app.html` keeps Reminders disabled); this spec is the reference.
 
 ## 1. Navigation and segmented control
 

@@ -59,7 +59,7 @@ Each card SHALL have a heart (toggle favorite) and an eye (toggle `planned` and 
 - **THEN** status becomes `seen` and, under the default filter, the item leaves the list
 
 ### Requirement: Delete
-An item SHALL be deletable by trailing swipe, the card button or the detail sheet, always after a confirmation dialog that names the item and says the deletion cannot be undone (there is no Undo before the offline sync phase (10)). The delete is sent only on confirm; the item leaves the list only when the server has answered successfully, and a failed delete keeps the item and shows an error toast. Cancel, Escape or a scrim tap send nothing. Deletion is a server tombstone: it is hidden from reads (GET of a tombstone is 404), deleting twice succeeds, and an update for a tombstoned id returns 410 and recreates nothing. There is no edit screen. Phase 5 may replace the dialog by an Undo toast.
+An item SHALL be deletable by trailing swipe, the card button or the detail sheet, always after a confirmation dialog that names the item and says the deletion cannot be undone (there is no Undo before the offline sync phase (11)). The delete is sent only on confirm; the item leaves the list only when the server has answered successfully, and a failed delete keeps the item and shows an error toast. Cancel, Escape or a scrim tap send nothing. Deletion is a server tombstone: it is hidden from reads (GET of a tombstone is 404), deleting twice succeeds, and an update for a tombstoned id returns 410 and recreates nothing. There is no edit screen. Phase 5 may replace the dialog by an Undo toast.
 
 #### Scenario: Confirmed delete
 - **WHEN** the user taps Delete (swipe, card or detail sheet) and confirms the dialog
@@ -140,7 +140,7 @@ The list header SHALL show the number of items: "<shown> of <total>" when a filt
 - **THEN** the header shows "40"
 
 ### Requirement: Navigation shell
-After sign-in the app SHALL show Books, Movies and Settings as the top-level entries, reachable in one tap from anywhere: below 768px as a bottom tab bar, from 768px as a left sidebar with the same entries, and sheets are bottom sheets on phones and centered dialogs on wide screens. The current entry is kept in the URL hash (`#/books`), the last entry is restored per user on the device (first launch, a missing or corrupt value: Books), tapping the current entry scrolls to the top, and each screen stays mounted after its first visit. The Settings screen itself is unchanged (see `settings`).
+After sign-in the app SHALL show Books, Movies, Reminders and Settings as the top-level entries, reachable in one tap from anywhere: below 768px as a bottom tab bar, from 768px in the sidebar of the shared shell (see `app-shell`), and sheets are bottom sheets on phones and centered dialogs on wide screens. The current entry is kept in the URL hash (`#/books`), the last entry is restored per user on the device (first launch, a missing or corrupt value: Books), tapping the current entry scrolls to the top, and each screen stays mounted after its first visit. The Settings screen itself is unchanged (see `settings`).
 
 #### Scenario: Restore the last tab
 - **WHEN** the user left on Movies and opens the app again without a hash
@@ -254,6 +254,6 @@ Filter state per list and sort per list SHALL be stored on the device only, keye
 - There is no media-specific export feature (the iOS JSON export is removed); the account data export lives in `identity`.
 - The item detail opens on tap even without a description.
 - A URL no source recognizes is 400 `validation` on `sourceUrl` (owner decision 2026-11-19); there is no `unsupported_source` code.
-- Delete always asks for confirmation and waits for the server (owner decision; no Undo before the offline sync phase (10)).
+- Delete always asks for confirmation and waits for the server (owner decision; no Undo before the offline sync phase (11)).
 - The big open area of a card shows no focus indicator (owner decision).
-- Wide screens (>= 768px) use a sidebar and centered dialogs (owner decision 2026-11-19).
+- Wide screens (>= 768px) use the shell sidebar (`app-shell`) and centered dialogs (owner decision 2026-11-19).

@@ -1,159 +1,173 @@
-# App and infrastructure contract
+# App and platform contract
 
-What the RWX application (this repo, chart `deploy/helm/rwx`) needs from the platform it runs on, and what it offers to it. It is written so that a future shared-infra project (ingress controller, cert-manager issuers, monitoring stack, a shared Postgres, backup buckets) can be extracted when a second consumer exists, without changing the app: infra provides the things named here, the chart consumes them through values and does nothing cluster-specific. Design and decisions: `docs/openspec/changes/ops-helm-chart/`.
+What the RWX application (this repo, chart `deploy/chart`) needs from the platform it runs on, and what it offers to it. The platform is the owner's portal (`/Users/davs/dev/temp/proj-javanix-portal`, `infrastructure/`): k3s on one OVH VPS, Sealed Secrets (no Argo CD since 2026-12-02), one CloudNativePG cluster, the OIDC identity provider (IdP) and the `portal-lib` chart. RWX is a consumer: it runs only on the portal, locally in the portal's k3d and in production alike. Design and decisions: `docs/openspec/changes/portal-integration/` (design sections 2 and 6).
 
-Status: implemented 2026-11-21 (change `ops-helm-chart`, tasks O1-O14; the VPS rehearsal is still open). Names marked (default) are chart value defaults, not hard requirements. Version of this contract: 1; a breaking edit bumps it and is announced in the change that makes it.
+Status: version 2, written 2026-12-02 for the change `portal-integration`. It replaces version 1 (embedded or external PostgreSQL chosen by `postgresql.mode`, `pg_dump` CronJob to S3, GitHub OAuth keys, ServiceMonitor and dashboard; change `ops-helm-chart`), which is breaking. Marked "open" below are items on the portal side that do not exist yet (portal prerequisites A2 to A5 of the change); the contract states what RWX needs, not that the portal already provides it. Values named here are chart value keys (`deploy/chart/values.yaml`). A breaking edit bumps the version and is announced in the change that makes it.
 
 ## 1. Who owns what
 
-| Concern | App chart (this repo) | Platform / infra (today: the operator by hand on the VPS) |
+| Concern | RWX (this repo) | Portal |
 |---|---|---|
-| Namespace | uses the one it is installed into (default `rwx`); never creates it | creates it, applies the namespace labels in section 8 |
-| Ingress controller, IngressClass | an `Ingress` with `ingressClassName` from values | installs the controller; names the class |
-| TLS | `cert-manager.io/cluster-issuer` annotation and a TLS secret name from values | cert-manager and the `ClusterIssuer` |
-| DNS | none | A record to the node |
-| Database | embedded mode: StatefulSet in the chart; external mode: consumes a Secret | external mode: Postgres, database, role, schema (section 2) |
-| Secrets | references Secrets by name (`existingSecret`); never holds real values in git | creates them (kubectl, later sealed-secrets or SOPS) |
-| Backups | embedded mode: the CronJob; external mode: off by default | external mode: backups belong to the shared Postgres owner; bucket and its lifecycle |
-| Metrics, logs, traces | emits them (section 6) | Prometheus, Loki, Grafana, OTLP collector; not part of this chart |
-| Image | published to GHCR by CI | pulls it (the package must be public) |
+| Namespace `rwx` | uses it, never creates it | creates it with the label `portal.dev/db-access=true` (with the namespace; the local `up.sh` creates it today) |
+| Deploy | chart, image and CI that publish them | installs the chart with `helm upgrade --install`, version pinned (owner by hand, CI or ansible later; the portal runs no Argo CD since 2026-12-02) |
+| Database, role, backups, restore | consumes one database | the CNPG cluster `postgres` in namespace `portal` (section 2) |
+| Identity | OIDC client, no passwords, no other login | the IdP and the client registration `rwx` (section 3) |
+| Secrets | references Secrets by name, never holds values | creates them (Sealed Secrets in production, `up.sh` locally) |
+| Ingress controller, class, TLS | an `Ingress` from values | the controller, DNS, cert-manager and the `ClusterIssuer` (open: not written yet) |
+| Metrics, logs, traces | emits them (section 6), management port 8081 | no collecting stack yet (portal `TODO.md`, Observability) |
+| App switcher list | reads `apps.json` (section 4) | hosts `apps.json` |
+| Image and chart | published to GHCR by CI, one version number | pulls them (both packages public) |
 
-The chart works with nothing from infra but a cluster, an ingress controller, cert-manager and a default StorageClass (embedded mode), and every one of them is named in values.
+Cluster specifics (ingress class, ClusterIssuer, namespace labels) are chart values, never templates.
 
 ## 2. Database
 
-Two modes, `postgresql.mode: embedded | external`; the application cannot tell them apart, it only reads the Secret below and the schema name.
+The database is the portal's CNPG cluster: one database and one login role per app, not schemas. For RWX both are named `rwx`, created by the entry `{name: rwx, passwordSecret: pg-rwx}` in the `databases` list of the portal's `postgres` chart. The role owns its database. Host `postgres-rw.portal.svc.cluster.local`, port 5432, database `rwx`; these are chart values (`database.host`, `database.port`, `database.name`), not secret.
 
-### 2.1 Secret `<release>-db` (default name; value `db.existingSecret`)
+Schema: `public` of database `rwx`. The app property `rwx.db.schema` is not set by any deployment (its default is `public`); it exists as a supported setting and is proved on Testcontainers by `SchemaIsolationTests`. Flyway's history table, the V001 tables and the Spring Session tables all live there.
 
-| Key | Required | Content |
-|---|---|---|
-| `jdbc-url` | yes | `jdbc:postgresql://host:5432/dbname` (no credentials, no `currentSchema`; the schema is separate) |
-| `username` | yes | the application role |
-| `password` | yes | its password |
-| `migration-jdbc-url` | no | direct (non-pooled) URL used by Flyway only; default `jdbc-url` |
-| `migration-username` | no | role for Flyway; default `username` |
-| `migration-password` | no | its password; default `password` |
-
-Set all three `migration-*` keys or none: the chart wires each to its Flyway env var as an optional key, and a partial set (for example only the URL) is not verified.
-
-The schema name is not secret: value `db.schema` (default `rwx`), exported to the app as `RWX_DB_SCHEMA`. Embedded mode: the chart generates the Secret once (`lookup` plus `helm.sh/resource-policy: keep`) unless `db.existingSecret` is set; production on the VPS sets it. Embedded mode also generates the administrative Secret `<release>-postgresql-admin` (key `password`; the user is always `postgres`, the database `rwx`), once with `lookup`, kept on uninstall, with no `existingSecret` option; only the Postgres image entrypoint uses it (the app and the backup job never do). In embedded mode the init script reads the app role's password only when the data directory is empty, so changing the password in `db.existingSecret` later needs `ALTER ROLE rwx_app PASSWORD ...` in Postgres as well.
-
-Env mapping (Spring relaxed names): `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `SPRING_FLYWAY_URL`, `SPRING_FLYWAY_USER`, `SPRING_FLYWAY_PASSWORD`, `RWX_DB_SCHEMA`, `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE`.
-
-### 2.2 What external mode must provide (provisioned outside the app)
-
-The application runs as a plain role: not superuser, no `CREATEROLE`/`CREATEDB`, no right to create objects in `public`. It owns one schema and not the database (the database belongs to the administrative role). The app never creates the schema, role or extension; it needs no extension (V001 has no `CREATE EXTENSION`, `gen_random_uuid()` is core since PostgreSQL 13; the target is 18).
-
-```sql
--- as the administrative/provisioning role of the shared server (<admin role>), once per consumer
-CREATE ROLE rwx_app LOGIN PASSWORD '<from the Secret>' NOSUPERUSER NOCREATEDB NOCREATEROLE;
-CREATE DATABASE rwx OWNER <admin role>;       -- never rwx_app; or an existing shared database
-REVOKE ALL ON DATABASE rwx FROM PUBLIC;
-GRANT CONNECT ON DATABASE rwx TO rwx_app;
-\c rwx
-REVOKE ALL ON SCHEMA public FROM PUBLIC;      -- default on PostgreSQL 15+, stated for older servers; rwx_app gets no CREATE on public
-CREATE SCHEMA rwx AUTHORIZATION rwx_app;      -- rwx_app owns only this schema
-ALTER ROLE rwx_app IN DATABASE rwx SET search_path = rwx;
-```
-
-Why the database is not owned by `rwx_app`: since PostgreSQL 15 the database owner implicitly can create objects in `public` (via `pg_database_owner`), so an app-owned database would not be isolated by privileges.
-
-Migrations and the runtime use the same role by default (it owns the schema). A least-privilege split (an owner role for Flyway via the `migration-*` keys, a DML-only role for runtime with `ALTER DEFAULT PRIVILEGES ... GRANT SELECT, INSERT, UPDATE, DELETE`) is possible and covered by the same keys; it is not the default.
-
-What lives in the schema: all of V001 including `SPRING_SESSION*`, the Flyway history table `flyway_schema_history`, and later the Bucket4j table and any migration. Nothing is created in `public`; an integration test proves it (task O1).
-
-### 2.3 Pooling and connection rules
-
-- No PgBouncer or other pooler by default. Hikari pool size is a value (`db.poolSize`, default 5 for the single-node install).
-- Flyway uses its own connection settings (`migration-*`) so a pooler can be put in front of runtime traffic later while migrations stay direct. Flyway takes a session-level advisory lock; behind a transaction-pooling pooler it breaks. Runtime behind transaction pooling additionally needs `prepareThreshold=0` in the JDBC URL (server-side prepared statements break), which the operator sets in `jdbc-url`.
-- Connections use `sslmode` from the URL (`jdbc-url` carries it); embedded mode is cluster-internal without TLS and protected by NetworkPolicy and a password.
-
-### 2.4 Backups (embedded mode)
-
-CronJob `<release>-pgdump`: `pg_dump --format=custom --no-owner --no-acl --schema=<db.schema>`, daily (value `backup.schedule`, default `17 3 * * *`, node time), uploaded to S3-compatible storage.
-
-Secret `<release>-backup-s3` (value `backup.existingSecret`):
-
-| Key | Content |
-|---|---|
-| `access-key-id` | S3 access key |
-| `secret-access-key` | S3 secret |
-
-Non-secret values: `backup.s3.endpoint` (OVH: `https://s3.<region>.io.cloud.ovh.net`), `backup.s3.region`, `backup.s3.bucket`, `backup.s3.prefix` (default `rwx/`). Object name `<prefix><yyyy>/<mm>/rwx-<db.schema>-<yyyymmddThhmmssZ>.dump`. The bucket is private. Retention is the bucket's lifecycle rule (default: expire after 30 days); infra owns that rule. The job credential needs put, get and list on the bucket and no delete: a strictly put-only credential cannot run `rclone check`, which verifies the upload. The chart has no prune step; if the storage cannot do lifecycle, prune by hand with the `rclone` command in `docs/runbooks/deploy.md` section 10. Server-side encryption is the bucket's business; dumps hold user data and, until the Security phase, plaintext license keys and TMDb keys, so the bucket must never be public and the credential is scoped to that bucket.
-
-A backup is trusted only after a restore into a clean database has been done and checked (`docs/runbooks/db-restore.md`, exit criterion of the change). External mode: `backup.enabled=false`; whoever runs that Postgres backs up its databases.
-
-## 3. Application secrets
-
-Secret `<release>-app` (value `app.existingSecret`):
-
-| Key | Phase | Env | Content |
+| Object | Where | Keys | Used for |
 |---|---|---|---|
-| `github-client-id` | now | `RWX_GITHUB_CLIENT_ID` | GitHub OAuth App id (callback `https://<host>/api/v1/auth/github/callback`) |
-| `github-client-secret` | now | `RWX_GITHUB_CLIENT_SECRET` | its secret |
-| `crypto-keys` | Security (8) | name fixed by that change | versioned AES-GCM key set for license keys; the key name is reserved here, the format belongs to phase 8 |
-| `vapid-public-key`, `vapid-private-key` | Push (9) | fixed by that change | Web Push VAPID pair; reserved here |
+| Secret `pg-rwx` | namespace `portal`, type `kubernetes.io/basic-auth` | `username`, `password` | consumed by the portal's `postgres` chart to create the role; never mounted by RWX |
+| Secret `rwx-db` | namespace `rwx` (value `database.existingSecret`) | `username`, `password` | mounted into the pod as files `spring.datasource.username` and `spring.datasource.password` (section 3.3) |
 
-Non-secret app settings are values, not Secret keys: `app.datasourceContact` (`RWX_DATASOURCE_CONTACT`, required, the app fails at startup without it), `ingress.host` (public host, used by the Ingress; there is no `app.host`), the locale list is not configurable. The app fails fast on empty GitHub credentials; the chart does not mask that.
+Locally `up.sh` creates both (`ensure_db_secret rwx pg-rwx rwx rwx-db`); in production both are Sealed Secrets (open: A5).
 
-Rules: the chart never templates a real secret value from a values file in a non-CI install (CI and kind use `ci/values-kind.yaml` with dummy values and `secrets.create=true`); secrets are never put in `--set` on a shell history, never logged, never in ConfigMaps.
+Access: the portal's NetworkPolicy lets only the CNPG cluster's pods, the operator namespace and namespaces labelled `portal.dev/db-access=true` reach 5432. Without the label on `rwx` the pod cannot connect.
 
-## 4. Ingress and TLS
+Connection rules:
+- No pooler. Hikari pool size is a value (`database.poolSize`, default 5). The JDBC URL is rendered from host, port and name; there is no credential and no `currentSchema` in it.
+- Flyway runs at startup with the same role. V001 is edited in place until the first deploy, so a database from before that may be dropped and recreated (`DROP DATABASE rwx` and `CREATE DATABASE rwx OWNER rwx` as `postgres`, the role and its Secrets survive); from the first deploy on migrations are append-only.
+- PostgreSQL is 17 in the portal (`ghcr.io/cloudnative-pg/postgresql:17`); V001 needs no extension. Tests keep Testcontainers with real Postgres and never use this cluster.
+
+Backups and restore are the portal's. Today the portal's `postgres` chart configures no backup (portal `TODO.md`, alert item: CNPG backup age; `authServer/TODO.md` PostgreSQL item). RWX has no backup job and no bucket. Until the portal has verified backups, the only copy of the data is the volume of the node. Stated limits: single node, no HA, downtime on reboot accepted, and an RPO and recovery method that are the portal's to define (no number is promised by RWX; the 24 h RPO of version 1 belonged to the deleted `pg_dump` CronJob). Runbook: `docs/runbooks/db-restore.md`.
+
+## 3. Identity and secrets
+
+### 3.1 IdP client contract (portal prerequisites A2 and A3)
+
+RWX is a confidential OIDC client of the IdP (Spring Authorization Server, GitHub as its only upstream): authorization code flow with PKCE, scopes `openid profile`, no refresh token, no `email`. Registration, one per environment, client id `rwx` (the registration key is never renamed):
+
+| Setting | Value |
+|---|---|
+| client authentication | `client_secret_basic` |
+| grant types | `authorization_code` only |
+| redirect URIs | `https://<rwx-host>/api/v1/auth/oidc/callback`; locally also `http://localhost:8080/api/v1/auth/oidc/callback` (bootRun on the host) and `http://rwx.localhost:9000/api/v1/auth/oidc/callback` (RWX inside k3d) |
+| post-logout redirect URI | `https://<rwx-host>/` (locally the matching host URLs) |
+| proof key | required (PKCE) |
+| consent | not required |
+| client secret | stored `{bcrypt}` in the IdP's client Secret (production, sealed); RWX holds the plain value in `rwx-oidc` |
+
+URLs the app is given (chart values, rendered into the ConfigMap as `rwx.auth.idp.*`; all required at startup except the last):
+
+| Value | Property | Meaning |
+|---|---|---|
+| `auth.idp.issuer` | `rwx.auth.idp.issuer` | the public issuer, equal to the ID token `iss`; the browser is sent to `<issuer>/oauth2/authorize`, and `<issuer>/connect/logout` is the end-session endpoint |
+| `auth.idp.internalUrl` | `rwx.auth.idp.internal-url` | optional; base for the server-side calls (`/oauth2/token`, `/oauth2/jwks`) when the issuer is not reachable from the pod; empty means the issuer |
+| `auth.idp.clientId` | `rwx.auth.idp.client-id` | `rwx` |
+
+There is no OIDC discovery: the app starts while the IdP is down, and an IdP outage blocks sign-in only (an RWX session lasts 30 days). The endpoint paths are the Spring Authorization Server defaults, which the IdP must not override.
+
+Claims RWX reads from the ID token (userinfo is not needed):
+
+| Claim | Required | Use |
+|---|---|---|
+| `sub` | yes | the only identity key (`credentials.external_id`, credential type `oidc`) |
+| `preferred_username` | yes | login, display fallback; a token without it fails the sign-in |
+| `name` | no | display name |
+| `picture` | no | avatar URL (the CSP `img-src` allows the avatar host) |
+
+Logout is RP-initiated: `POST /api/v1/auth/logout` ends the RWX session and returns the end-session URL with `id_token_hint` and the post-logout redirect. The IdP must end its own browser session there and tolerate an `id_token_hint` whose authorization row it already deleted (it deletes them after about a day), otherwise a user with a day-old RWX session meets an IdP error page. This is IdP prerequisite A2 and is required before the first deploy.
+
+### 3.2 Secrets
+
+| Secret (namespace `rwx`) | Keys | Chart value | Mounted as file |
+|---|---|---|---|
+| `rwx-db` | `username`, `password` | `database.existingSecret` | `spring.datasource.username`, `spring.datasource.password` |
+| `rwx-oidc` | `client-secret` | `auth.idp.existingSecret` | `rwx.auth.idp.client-secret` |
+
+Reserved for later phases, same mechanism (a projected file named after the Spring property, no env var): the AES-GCM key set for license keys (Security phase 9, `rwx.crypto...`) and the Web Push VAPID pair (Push phase 10). The names are fixed by those changes.
+
+### 3.3 Rules
+
+- Secrets are mounted as files (`/secrets`, mode 0440, imported with `spring.config.import=configtree:/secrets/`), never env vars, never in values files or the ConfigMap. The chart renders no Secret; the CI values contain no credential.
+- Non-secret settings are values rendered into the ConfigMap (`application.yaml`, loaded through `SPRING_CONFIG_ADDITIONAL_LOCATION=file:/config/`): `datasourceContact` (`rwx.datasource.contact`, required, the app fails at startup without it), `portal.appsUrl`, `database.*`, `auth.idp.*`, `ingress.host`.
+- Production secrets are Sealed Secrets in the portal repo (encrypted with the controller's key, safe in git); locally `up.sh` generates them. Nobody pastes a secret into a runbook, a shell history line, a log or a ConfigMap.
+
+## 4. `apps.json`
+
+The switcher in the shell (wide screens only) reads a static public JSON file, `{"version": 1, "apps": [...]}`, schema in the widgets package (`ui-widgets/docs/apps-json.md`). The portal hosts it; RWX only reads it.
+
+| Need | Detail |
+|---|---|
+| URL | public, given at deploy time as `portal.appsUrl` (served to the SPA by `GET /api/v1/portal`, which is still an open question of the change); empty means no switcher |
+| fetch | `GET`, `Accept: application/json`, no cookies, so no authentication |
+| CORS | `Access-Control-Allow-Origin: *` when its origin differs from RWX |
+| entries | `rwx` and `skill`, each with `id`, `name`, `url`; `icon` optional, a square `https` image, on the same public origin as `apps.json` (the CSP `img-src` gains that origin only when `appsUrl` is set) |
+| cache | the service worker does not cache it; the widgets keep their own last-good copy in `localStorage` |
+
+Open (A2): the origin that hosts `apps.json` and the icons does not exist yet.
+
+## 5. Ingress, TLS, forwarded headers
+
+Values (the chart renders them through `portal-lib`'s ingress):
 
 | Value | Meaning |
 |---|---|
 | `ingress.enabled` | default true |
-| `ingress.className` | `ingressClassName`; empty = cluster default class |
-| `ingress.host` | the public host (DNS A record points at the node) |
-| `ingress.clusterIssuer` | name of a `ClusterIssuer`; when set the chart adds `cert-manager.io/cluster-issuer` and a `tls` block (secret `<release>-tls`) |
-| `ingress.annotations` | free-form, for controller specifics (the chart ships none) |
+| `ingress.className` | `ingressClassName`; empty means the cluster default class |
+| `ingress.host` | the public host, required |
+| `ingress.annotations` | free-form, controller specifics (the chart ships none) |
+| `ingress.tls.enabled`, `ingress.tls.secretName` | adds the `tls` block (default secret `rwx-tls`) |
+| `ingress.tls.clusterIssuer` | name of a `ClusterIssuer`; adds `cert-manager.io/cluster-issuer` |
 
-HTTP to HTTPS redirect: not provided by the chart. Without it, plain HTTP with `X-Forwarded-Proto: http` builds a wrong OAuth `redirect_uri`; the platform should redirect globally (on k3s, a Traefik `HelmChartConfig`; open item, `design.md` section 18).
+What the app needs from the ingress: HTTPS termination with `X-Forwarded-Proto` and `X-Forwarded-Host` (`server.forward-headers-strategy=framework` is set; the OIDC `redirect_uri`, the post-logout URI and the `Secure` session cookie derive from them); no path rewriting; request bodies up to 1 MB; it must not override `Cache-Control` (the service worker and manifest rely on `no-cache`). Only port 8080 is behind the Ingress.
 
-Convention for the issuer names infra publishes: `letsencrypt-staging` and `letsencrypt-prod` (ACME HTTP-01; a wildcard is not needed).
+The HTTP to HTTPS redirect is not the chart's: it is the platform's, and it is required, because a plain-HTTP request carrying `X-Forwarded-Proto: http` builds an `http` `redirect_uri` that the IdP rejects (open: portal item). The app trusts forwarded headers from anything that can reach 8080, so only the ingress controller may (NetworkPolicy, section 7).
 
-What the app needs from the ingress: HTTPS termination with `X-Forwarded-Proto` and `X-Forwarded-Host` set (the app runs `server.forward-headers-strategy=framework`; the OAuth redirect and the `Secure` session cookie depend on it); no buffering that breaks nothing in particular, no path rewriting, request bodies up to 1 MB; it must not override `Cache-Control` (the service worker and the manifest rely on `no-cache`). Only the app port (8080) is behind the Ingress; the management port (8081) never is. The app trusts forwarded headers from anything that can reach 8080, so only the ingress controller may reach it (NetworkPolicy, default on, namespace selector in section 8).
+## 6. Pod, ports, probes and observability
 
-## 5. Pod, ports and probes
+One pod, replicas 1 (`values.schema.json` rejects more until the data-source rate limiter DS-B16 and the Phase 10 scheduler lock exist). Image runs as uid 10001 with a read-only root filesystem, no capabilities, `RuntimeDefault` seccomp, no service account token (all from `portal-lib`). Resources are values (requests 512Mi and 250m CPU, limit 768Mi memory); the heap is 70% of the limit (`javaOpts`).
 
-| Port | Name | Use | Behind Ingress |
-|---|---|---|---|
-| 8080 | `http` | the app (API, static files, OAuth) | yes |
-| 8081 | `management` | `/actuator/health/**`, `/actuator/info`, `/actuator/prometheus`, no authentication | never |
+Management port (since `portal-lib` 0.2.0, 2026-12-02): the chart sets `MANAGEMENT_SERVER_PORT=8081` (from the `extraPorts` entry named `management`, `internal: true`: a container port, no Service port) and the whole actuator moves there, open on that port and never behind the Ingress.
 
-Probes (kubelet, on `management`): startup and liveness `/actuator/health/liveness`, readiness `/actuator/health/readiness`. The image runs as a numeric non-root user (10001), read-only root filesystem with a `/tmp` emptyDir, no capabilities, `seccompProfile: RuntimeDefault`, no service account token. Resources are values: default requests 512Mi memory and 250m CPU, limit 768Mi memory, no CPU limit; the heap is 70% of the container limit (`-XX:MaxRAMPercentage`), overridable through `JAVA_TOOL_OPTIONS` in values (`app.javaOpts`). Replicas: 1; `values.schema.json` rejects more until the multi-replica prerequisites are done (section 9). Update strategy `Recreate` while replicas are 1 (a few seconds of downtime, no two instances against one schema); a node reboot or a k3s upgrade also means downtime, accepted.
+| Aspect | Contract |
+|---|---|
+| management port | 8081, container-only |
+| probes | startup and readiness `/actuator/health/readiness`, liveness `/actuator/health/liveness`, all on `management` |
+| public exposure | `/actuator/*` is 404 on the public port 8080 |
+| metrics | `/actuator/prometheus` on 8081; reachable by a scraper only from a namespace set in `networkPolicy.monitoringNamespaceLabels` (empty today: nobody) and, for a scrape, a Service port or pod-level discovery on the portal side |
+| update strategy | `Recreate` (`strategy.type`) |
 
-## 6. Observability the app emits (the app side of the contract)
+What the app emits regardless of the port:
 
-| Signal | Contract | Default |
-|---|---|---|
-| Metrics | Prometheus text at `management:/actuator/prometheus`: JVM, process, Tomcat/HTTP server, Hikari; every series carries the tags `application=rwx` and `version=<app version>` | on |
-| Logs | one JSON object per line on stdout in the Elastic Common Schema (`logging.structured.format.console=ecs`), no files; no secrets, no license keys, no provider keys or user query text above DEBUG | JSON in the chart, plain text in `dev` |
-| Traces | not implemented in v1 (deferred with the OpenTelemetry starter, owner decision); the chart has no `observability.otlp.endpoint`. The reserved design: OTLP only if `OTEL_EXPORTER_OTLP_ENDPOINT` is non-empty, else no connection is attempted | off |
-| Build info | `/actuator/info` (management) carries `build.version`, `build.time` and the commit under `info.build.*` (commit from `-PgitSha`); the UI shows the version as a muted line at the bottom of Settings | on |
-| ServiceMonitor | rendered only if `observability.serviceMonitor.enabled`; labels from `observability.serviceMonitor.labels` (the selector the Prometheus of the platform uses, e.g. `release: kube-prometheus-stack`), `interval` 30s, port `management` | off |
-| Dashboard | ConfigMap with one Grafana dashboard JSON, only if `observability.dashboard.enabled`; label `grafana_dashboard: "1"` (value `observability.dashboard.labelKey`/`labelValue`) | off |
+| Signal | Contract |
+|---|---|
+| Metrics | Prometheus text at `/actuator/prometheus`: JVM, process, HTTP server, Hikari; every series tagged `application=rwx` and `version=<app version>`; no histogram buckets, no business metrics |
+| Logs | one JSON object per line on stdout, Elastic Common Schema (`logging.structured.format.console=ecs`); no secrets, license keys, provider keys, tokens or user query text above DEBUG |
+| Traces | not implemented (deferred, owner decision); no OTLP endpoint in the chart |
+| Build info | `/actuator/info` carries `build.version`, `build.time`, the commit; the UI shows the version at the bottom of Settings |
 
-Not in this chart and not in the first deploy: Prometheus, Alertmanager, Loki, Grafana, an OTLP collector, alert rules. "Own stack" means a separately installed, documented set (for example kube-prometheus-stack plus Loki and Alloy in a `monitoring` namespace) that the infra project will own; until it exists, `kubectl logs`, `kubectl top` and the probes are the observability. The app does not care which stack scrapes it.
+No ServiceMonitor or dashboard exists in this chart: the portal has no monitoring stack yet (portal `TODO.md`, Observability; the stack is VictoriaMetrics plus Alloy, decision in the portal's `docs/runbooks/observability-stack.md`). Until it exists `kubectl logs`, `kubectl top` and the probes are the observability (`docs/runbooks/observability.md`).
 
-## 7. Image
+## 7. Labels, selectors, network
 
-`ghcr.io/<owner>/rwx` (value `image.repository`), one image with the frontend inside, linux/amd64 only (the VPS is x86). Tags: `X.Y.Z` and `X.Y` on a release tag `vX.Y.Z`, `edge` and `sha-<7>` on a push to `main`. Production pins a release tag or a digest (`image.tag`, `image.digest`); `latest` is not published. OCI labels `org.opencontainers.image.{source,version,revision,created}`. The package is public, so the chart has no `image.pullSecrets` value. A package GitHub creates on the first push is private even in a public repository: make it public (GitHub, Packages, `rwx`, Package settings) before the first deploy, or the pod stays in `ImagePullBackOff`. A private package would need `image.pullSecrets` added to the chart (a contract change).
+- Objects carry the `portal-lib` labels: `app.kubernetes.io/name` (the chart name `rwx`), `app.kubernetes.io/instance` (the release, `rwx`), `app.kubernetes.io/version`, `app.kubernetes.io/managed-by`. Every object is named after the release. The Service port is `service.port` of `portal-lib` (80), the container port 8080.
+- One NetworkPolicy, app only (`networkPolicy.enabled`, default true): ingress on 8080 from the namespace selected by `networkPolicy.ingressControllerNamespaceLabels` (default `kubernetes.io/metadata.name: kube-system`, where k3s keeps Traefik). Egress is open: the app calls the IdP, Postgres, Open Library and TMDb. Kubelet probes are not filtered. Postgres rules belong to the portal's `postgres` chart. The portal has no default-deny policy yet (recommended there).
+- Namespace `rwx` needs the label `portal.dev/db-access=true` (section 2).
 
-## 8. Labels and selectors infra can rely on
+## 8. Image and chart
 
-- All chart objects: `app.kubernetes.io/{name=rwx,instance=<release>,version=<app version>,part-of=rwx,managed-by=Helm}`; pods add `app.kubernetes.io/component` = `app`, `postgres` or `backup`.
-- Namespace labels the chart's NetworkPolicies select (values, defaults): ingress controller namespace `ingress.controllerNamespaceLabels` (default `kubernetes.io/metadata.name: kube-system`, which is where k3s keeps Traefik); monitoring namespace `observability.namespaceLabels` (default `kubernetes.io/metadata.name: monitoring`). Both are only names of existing standard labels, no custom labeling is required of infra.
-- NetworkPolicy (`networkPolicy.enabled`, default true): app ingress from the ingress namespace on 8080 and from the monitoring namespace on 8081; Postgres (embedded) ingress only from app and backup pods; egress is not restricted in v1 (the app calls Open Library, TMDb and GitHub). kind's default CNI (kindnet in kind v0.33.0) does enforce them, and the kind smoke asserts the allow and deny cases; the runbook has the manual check for the real cluster. App rules: 8080 from the namespace selected by `ingress.controllerNamespaceLabels`, 8081 from the one selected by `observability.namespaceLabels`; `networkPolicy.enabled=false` renders none. The default `monitoring` namespace does not exist until a stack is installed, so until then 8081 is reachable by `kubectl port-forward` only.
+`ghcr.io/davydov-vyacheslav/rwx` (`image.repository`), one image with the frontend inside, linux/amd64 only. Tags: `X.Y.Z` and `X.Y` on a release tag `vX.Y.Z`, `edge` and `sha-<7>` on a push to `main`, no `latest`. The chart is published as an OCI chart to GHCR with `--version X.Y.Z --app-version X.Y.Z`, so one number pins chart and image (the image tag defaults to `Chart.appVersion`); the portal's production bump is that one number (a manual edit in the portal repo first; CI-driven bump is an open owner question). Both packages must be public: a package GitHub creates on first push is private, and an `ImagePullBackOff` is the symptom. The chart depends on `portal-lib` 0.2.1, published by the portal as the public chart `oci://ghcr.io/davydov-vyacheslav/charts/portal-lib`; `helm dependency build` pulls it and `Chart.lock` pins the digest.
 
 ## 9. Constraints the platform must respect
 
-- Single replica until two things exist: the shared data-source rate limiter (DS-B16, blocked on owner approval) and a lock for the Push scheduler (Phase 9). Two replicas today would double every rate limit and, once Push exists, send reminders twice.
-- Migrations are append-only from the first real deploy; before it V001 is edited in place, so a rehearsal database may be wiped, a production one never.
-- A Postgres major upgrade (18 to 19) is a dump and restore, not an in-place change, in embedded mode.
-- Embedded RPO is up to 24 hours (daily dump, no WAL archiving); that is the accepted level for this app.
+- Replicas 1 until DS-B16 and the Phase 10 scheduler lock exist.
+- Migrations are append-only from the first real deploy; before it V001 is edited in place and a development database may be wiped, a production one never.
+- A PostgreSQL major upgrade is the portal's operation on its cluster (a dump and restore or the operator's own path); RWX is told in advance and re-checks readiness afterwards.
+- The IdP is a dependency of sign-in only. Its signing key and issuer must be stable (open: A2); a lost key does not end RWX sessions.
+- Single node, no HA, downtime on a node reboot or k3s upgrade accepted.
 
-## 10. What goes where when the infra project is extracted
+## 10. Relation to the portal
 
-Stays in this repo: the app, the chart (consuming sections 2 to 8 through values), the image and its CI, `ci/values-*.yaml`, runbooks for the app (deploy, rollback, restore of its database), this contract. Moves to the infra repo: cert-manager and `ClusterIssuer`s, the ingress controller, the monitoring stack and its dashboards' hosting, a shared Postgres with its provisioning and backups (then external mode here, `backup.enabled=false`), bucket and lifecycle management, NetworkPolicy defaults, namespace creation and labels, secret management tooling, node-level concerns (k3s upgrades, reboots, disk). The contract file is then copied or linked from there; a change to a section is a change to both.
+This repo is a consumer. The portal repo owns the Application, the sealed Secrets, `envs/<env>` values, the database entry, the IdP client registration, DNS, certificates and the node. RWX owns the app, the chart, the image and its CI, the runbooks for deploying and checking RWX, and this contract. A change to a section here is a change to the matching file in the portal repo and is announced in the OpenSpec change that makes it.
