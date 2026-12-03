@@ -33,3 +33,4 @@ frontend/playwright-report/
 # Misc
 *.log
 .claude/settings.local.json
+

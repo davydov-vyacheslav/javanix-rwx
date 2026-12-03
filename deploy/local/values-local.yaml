@@ -1,0 +1,26 @@
+# Local k3d install of the chart (infrastructure/local/up.sh creates the cluster, namespace rwx and the Secrets).
+#   docker build -f deploy/Dockerfile -t localhost:5001/rwx:dev .  &&  docker push localhost:5001/rwx:dev
+#   helm upgrade --install rwx deploy/chart -n rwx -f deploy/local/values-local.yaml --wait
+# Browser: http://rwx.localhost:9000 (Traefik on the k3d load balancer).
+image:
+  # pods pull from the in-cluster name of the registry that localhost:5001 pushes to
+  repository: portal-registry:5000/rwx
+  tag: dev
+  pullPolicy: Always
+
+datasourceContact: local@example.invalid
+
+auth:
+  idp:
+    # as in the ID token, and as the browser reaches the IdP
+    issuer: http://localhost:9000
+    # the pod cannot reach localhost:9000
+    internalUrl: http://auth-server.idp.svc.cluster.local
+
+ingress:
+  host: rwx.localhost
+
+networkPolicy:
+  # the monitoring namespace (Alloy) scrapes the management port 8081
+  monitoringNamespaceLabels:
+    kubernetes.io/metadata.name: monitoring

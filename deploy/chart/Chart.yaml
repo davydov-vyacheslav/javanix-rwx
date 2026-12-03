@@ -1,0 +1,12 @@
+apiVersion: v2
+name: rwx
+description: RWX web app (Spring Boot jar with the PWA inside), deployed on the portal; contract in docs/infra-contract.md
+type: application
+# stamped by CI at package time
+version: 0.0.0
+appVersion: 0.0.0
+dependencies:
+  - name: portal-lib
+    version: 0.2.1
+    # public OCI chart published by the portal; `helm dependency build` pulls it (Chart.lock pins the digest)
+    repository: oci://ghcr.io/davydov-vyacheslav/charts

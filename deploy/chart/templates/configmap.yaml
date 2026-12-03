@@ -1,0 +1,23 @@
+{{- /*
+  Spring config (everything that is not secret), loaded through SPRING_CONFIG_ADDITIONAL_LOCATION.
+  Secrets are mounted files, never rendered here (see _helpers.tpl).
+*/ -}}
+{{- $url := printf "jdbc:postgresql://%s:%v/%s" .Values.database.host .Values.database.port .Values.database.name }}
+{{- $idp := dict "issuer" .Values.auth.idp.issuer "client-id" .Values.auth.idp.clientId }}
+{{- with .Values.auth.idp.internalUrl }}{{- $_ := set $idp "internal-url" . }}{{- end }}
+{{- $config := dict
+      "spring" (dict "config" (dict "import" "configtree:/secrets/")
+                     "datasource" (dict "url" $url "hikari" (dict "maximum-pool-size" .Values.database.poolSize)))
+      "rwx" (dict "auth" (dict "idp" $idp)
+                  "portal" (dict "apps-url" .Values.portal.appsUrl)
+                  "datasource" (dict "contact" .Values.datasourceContact))
+      "logging" (dict "structured" (dict "format" (dict "console" "ecs"))) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "portal-lib.name" . }}
+  labels:
+    {{- include "portal-lib.labels" . | nindent 4 }}
+data:
+  application.yaml: |
+    {{- toYaml $config | nindent 4 }}

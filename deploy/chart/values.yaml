@@ -1,0 +1,90 @@
+# Contract: docs/infra-contract.md. Cluster specifics (class, issuer) are values, never templates.
+# Keys read by portal-lib: image, replicaCount, containerPort, probes, resources, ingress, service.
+
+image:
+  repository: ghcr.io/davydov-vyacheslav/rwx
+  # empty = Chart.appVersion
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# the schema allows at most 1 until the shared rate limiter and the scheduler lock exist
+replicaCount: 1
+
+containerPort: 8080
+
+# one replica, and the scheduler and the in-memory rate limiter must never overlap during a rollout
+strategy:
+  type: Recreate
+
+# Actuator (health, probes, info, prometheus) lives on its own port, container-only: no Service port, never behind
+# the ingress. The env MANAGEMENT_SERVER_PORT is taken from the extraPorts entry named "management".
+extraPorts:
+  - name: management
+    port: 8081
+    internal: true
+
+probes:
+  port: management
+  path: /actuator/health/readiness
+  startup:
+    path: /actuator/health/readiness
+  readiness:
+    path: /actuator/health/readiness
+  liveness:
+    path: /actuator/health/liveness
+
+resources:
+  requests:
+    memory: 512Mi
+    cpu: 250m
+  limits:
+    memory: 768Mi
+
+# heap is 70% of the container limit
+javaOpts: "-XX:MaxRAMPercentage=70"
+
+# contact for the provider User-Agent (email or URL); required, the app fails at startup without it
+datasourceContact: ""
+
+database:
+  host: postgres-rw.portal.svc.cluster.local
+  port: 5432
+  name: rwx
+  poolSize: 5
+  # keys: username, password
+  existingSecret: rwx-db
+
+auth:
+  idp:
+    # public issuer, as in the ID token
+    issuer: ""
+    # base for server-side calls when the public URL is not reachable from the pod; empty = issuer
+    internalUrl: ""
+    clientId: rwx
+    # key: client-secret
+    existingSecret: rwx-oidc
+
+portal:
+  # public URL of the portal apps.json; empty = no app switcher
+  appsUrl: ""
+
+ingress:
+  enabled: true
+  # empty = the cluster default class
+  className: ""
+  host: ""
+  annotations: {}
+  tls:
+    enabled: false
+    secretName: rwx-tls
+    # name of a ClusterIssuer; adds the cert-manager annotation
+    clusterIssuer: ""
+
+networkPolicy:
+  enabled: true
+  # namespace of the ingress controller allowed to reach the app
+  ingressControllerNamespaceLabels:
+    kubernetes.io/metadata.name: kube-system
+  # namespace of the monitoring stack allowed to reach the management port; empty = nobody (the portal sets it
+  # when the stack exists, e.g. kubernetes.io/metadata.name: monitoring)
+  monitoringNamespaceLabels: {}

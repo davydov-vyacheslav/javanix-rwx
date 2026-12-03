@@ -1,9 +1,11 @@
--- Dev dataset for manual checks: books, movies, subscriptions and licenses with varied states.
--- Local use only; there is no mock login, so it fills the account of a user who has signed in with GitHub.
+-- Large dev dataset for manual checks (every NEW account already gets a small demo dataset at sign-up, see
+-- rwx.demo-data.enabled; this script adds the big one with covers, drafts and long texts): books, movies, subscriptions and licenses with varied states.
+-- Local use only; there is no mock login, so it fills the account of a user who has signed in through the portal IdP.
 --
---   docker compose -f deploy/docker/docker-compose.yml exec -T postgres psql -U rwx -v ON_ERROR_STOP=1 -f - < deploy/docker/dev-seed.sql
+--   portal repo infrastructure/local/db-forward.sh rwx running, SPRING_DATASOURCE_* exported from its output:
+--   PGPASSWORD="$SPRING_DATASOURCE_PASSWORD" psql -h localhost -U "$SPRING_DATASOURCE_USERNAME" rwx -v ON_ERROR_STOP=1 -f deploy/local/dev-seed.sql
 --
--- Target: the most recently created user who signed in with GitHub (a user without credentials, such as the local
+-- Target: the most recently created user with an oidc credential (a user without credentials, such as the local
 -- self-test user, is skipped); pass -v user_id=<uuid> to choose another. Re-running is safe: the seeded
 -- rows have fixed ids and are replaced (reminder dates are relative to today, so a re-run refreshes them). Other rows
 -- of the user are not touched. Books and movies marked open_library and tmdb are real works (ids, links, covers and
@@ -17,11 +19,11 @@
 BEGIN;
 
 CREATE TEMP TABLE target AS
-SELECT COALESCE(NULLIF(:'user_id', '')::uuid, (SELECT u.id FROM users u WHERE EXISTS (SELECT 1 FROM credentials c WHERE c.user_id = u.id) ORDER BY u.created_at DESC LIMIT 1)) AS id;
+SELECT COALESCE(NULLIF(:'user_id', '')::uuid, (SELECT u.id FROM users u WHERE EXISTS (SELECT 1 FROM credentials c WHERE c.user_id = u.id AND c.type = 'oidc') ORDER BY u.created_at DESC LIMIT 1)) AS id;
 
 DO $$ BEGIN
   IF (SELECT id FROM target) IS NULL THEN
-    RAISE EXCEPTION 'No user yet: sign in with GitHub first';
+    RAISE EXCEPTION 'No user yet: sign in through the IdP first';
   END IF;
 END $$;
 

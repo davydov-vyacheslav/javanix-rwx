@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": ["datasourceContact", "database", "auth", "ingress"],
+  "properties": {
+    "replicaCount": {"type": "integer", "minimum": 0, "maximum": 1},
+    "datasourceContact": {"type": "string", "minLength": 1},
+    "database": {
+      "type": "object",
+      "required": ["host", "port", "name", "existingSecret"],
+      "properties": {
+        "host": {"type": "string", "minLength": 1},
+        "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+        "name": {"type": "string", "minLength": 1},
+        "poolSize": {"type": "integer", "minimum": 1},
+        "existingSecret": {"type": "string", "minLength": 1}
+      }
+    },
+    "auth": {
+      "type": "object",
+      "required": ["idp"],
+      "properties": {
+        "idp": {
+          "type": "object",
+          "required": ["issuer", "clientId", "existingSecret"],
+          "properties": {
+            "issuer": {"type": "string", "minLength": 1, "pattern": "[^/]$"},
+            "internalUrl": {"type": "string", "pattern": "^$|[^/]$"},
+            "clientId": {"type": "string", "minLength": 1},
+            "existingSecret": {"type": "string", "minLength": 1}
+          }
+        }
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "if": {"properties": {"enabled": {"const": true}}, "required": ["enabled"]},
+      "then": {"required": ["host"], "properties": {"host": {"type": "string", "minLength": 1}}}
+    }
+  }
+}
