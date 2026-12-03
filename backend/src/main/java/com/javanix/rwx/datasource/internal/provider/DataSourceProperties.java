@@ -10,8 +10,8 @@ import org.springframework.validation.annotation.Validated;
 
 /**
  * {@code rwx.datasource.*}. {@code contact} (env {@code RWX_DATASOURCE_CONTACT}) goes into the User-Agent so a provider can
- * reach us; a blank value fails startup. It is required in every profile (compose runs the {@code dev} profile and
- * must fail fast too); tests set it in {@code application.properties}.
+ * reach us; a blank value fails startup. It is required in every profile (local runs use the {@code dev} profile
+ * against the portal's database and must fail fast too); tests set it in {@code application.properties}.
  *
  * @param books      the default source (every user gets it stored at creation)
  * @param movies     same for movies and TV

@@ -81,15 +81,15 @@ class PlatformTests {
 
     @Test
     void oauthPathsAreNotTheSpaFallback() {
-        // answered by Spring Security (redirect to GitHub), never index.html
-        assertThat(api.get("/oauth2/authorization/github").raw().getStatus()).isEqualTo(302);
+        // answered by Spring Security (redirect to the IdP), never index.html
+        assertThat(api.get("/oauth2/authorization/idp").raw().getStatus()).isEqualTo(302);
     }
 
     @Test
     void contentSecurityPolicyIsOnPagesApiAndNotFound() {
         var user = api.as(users.create());
         var expected = new String[] {"img-src 'self' data: https://covers.openlibrary.org https://archive.org "
-                + "https://*.archive.org https://image.tmdb.org https://avatars.githubusercontent.com",
+                + "https://*.archive.org https://image.tmdb.org https://avatars.githubusercontent.com https://auth.example.com",
                 "object-src 'none'", "base-uri 'self'", "frame-ancestors 'none'"};
         for (var response : new Api.Res[] {api.get("/media/42"), user.get("/api/v1/me"), user.get("/api/v1/nope")}) {
             assertThat(response.header("Content-Security-Policy")).contains(expected);

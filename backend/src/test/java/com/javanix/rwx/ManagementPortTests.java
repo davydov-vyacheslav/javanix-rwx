@@ -3,15 +3,17 @@ package com.javanix.rwx;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import tools.jackson.databind.json.JsonMapper;
+import com.javanix.rwx.testkit.OidcStub;
 import com.javanix.rwx.testkit.TestInfra;
 import com.javanix.rwx.testkit.TestPostgres;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -19,6 +21,8 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.web.util.UriUtils;
 
 /** The chart's setup: actuator on its own port (a random one here), structured JSON logs on stdout. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
@@ -30,6 +34,7 @@ class ManagementPortTests {
 
     private final HttpClient http = HttpClient.newHttpClient();
 
+    @Autowired OidcStub idp;
     @LocalServerPort int appPort;
     @LocalManagementPort int managementPort;
 
@@ -75,7 +80,7 @@ class ManagementPortTests {
     @Test
     void everyStdoutLineIsAJsonObject(CapturedOutput output) throws Exception {
         // a failed login callback logs a warning from a request thread
-        get(appPort, "/api/v1/auth/github/callback?code=x&state=y");
+        get(appPort, "/api/v1/auth/oidc/callback?code=x&state=y");
 
         var lines = output.getOut().lines().filter(line -> !line.isBlank()).toList();
         assertThat(lines).anyMatch(line -> line.contains("Login failed"));
@@ -83,5 +88,53 @@ class ManagementPortTests {
         for (var line : lines) {
             assertThat(mapper.readTree(line).isObject()).as(line).isTrue();
         }
+    }
+
+    @Test
+    void redirectUrisFollowTheForwardedHeadersBehindTheProxy() throws Exception {
+        var origin = "https://rwx.example.com";
+        var start = send("GET", "/oauth2/authorization/idp", null, null);
+        assertThat(start.statusCode()).isEqualTo(302);
+        var location = start.headers().firstValue("Location").orElseThrow();
+        var query = UriComponentsBuilder.fromUriString(location).build().getQueryParams();
+        assertThat(decode(query.getFirst("redirect_uri"))).isEqualTo(origin + "/api/v1/auth/oidc/callback");
+
+        // the stub only accepts the code if the exchange repeats the redirect_uri of the authorization request
+        idp.issueCode("fwd", location, c -> c.subject("fwd-sub"));
+        var preAuth = cookie(start, "SESSION");
+        var callback = send("GET", "/api/v1/auth/oidc/callback?code=fwd&state=" + query.getFirst("state"), preAuth, null);
+        assertThat(callback.headers().firstValue("Location")).contains(origin + "/");
+        var session = cookie(callback, "SESSION");
+
+        var csrf = cookie(send("GET", "/", null, null), "XSRF-TOKEN");
+        var logout = send("POST", "/api/v1/auth/logout", session + "; " + csrf,
+                csrf.substring("XSRF-TOKEN=".length()));
+        assertThat(logout.statusCode()).isEqualTo(200);
+        var redirectUrl = UriComponentsBuilder.fromUriString(JsonMapper.builder().build().readTree(logout.body())
+                .get("redirectUrl").asString()).build().getQueryParams();
+        assertThat(decode(redirectUrl.getFirst("post_logout_redirect_uri"))).isEqualTo(origin + "/");
+    }
+
+    private HttpResponse<String> send(String method, String path, String cookies, String csrfToken) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + appPort + path))
+                .method(method, HttpRequest.BodyPublishers.noBody())
+                .header("X-Forwarded-Proto", "https").header("X-Forwarded-Host", "rwx.example.com");
+        if (cookies != null) {
+            request.header("Cookie", cookies);
+        }
+        if (csrfToken != null) {
+            request.header("X-XSRF-TOKEN", csrfToken);
+        }
+        return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    /** {@code name=value} of the Set-Cookie header for the name. */
+    private static String cookie(HttpResponse<?> response, String name) {
+        return response.headers().allValues("Set-Cookie").stream().filter(c -> c.startsWith(name + "="))
+                .map(c -> c.substring(0, c.indexOf(';'))).findFirst().orElseThrow();
+    }
+
+    private static String decode(String value) {
+        return UriUtils.decode(value, StandardCharsets.UTF_8);
     }
 }

@@ -32,7 +32,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @Import(TestInfra.class)
 class SchemaIsolationTests {
 
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18-alpine");
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine");
 
     static {
         POSTGRES.start();
