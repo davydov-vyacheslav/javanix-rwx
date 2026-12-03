@@ -20,7 +20,7 @@ describe('isCover', () => {
 
 describe('navigation denylist', () => {
   it('sends sign-in, API and actuator navigations to the network', () => {
-    for (const path of ['/oauth2/authorization/github', '/api/v1/me', '/actuator/health']) {
+    for (const path of ['/oauth2/authorization/idp', '/api/v1/me', '/actuator/health']) {
       expect(denied(path)).toBe(true)
     }
   })

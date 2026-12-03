@@ -59,10 +59,7 @@ function mount(data: { subscriptions?: unknown[]; licenses?: unknown[] } = {}, l
   return { calls, ...utils }
 }
 
-const navs = () => screen.getAllByRole('navigation', { name: t('en', 'nav.label') })
-const sidebar = () => within(navs()[0]!)
-const bar = () => within(navs()[1]!)
-// the phone control; the sidebar's sub-items (same names) are a list, not a group
+const bar = () => within(screen.getByRole('navigation', { name: t('en', 'nav.label') }))
 const segment = (name: string) =>
   within(screen.getByRole('group', { name: t('en', 'reminders.segments') })).getByRole('button', { name })
 const open = () => window.history.replaceState(null, '', '/#/reminders/subscriptions')
@@ -73,15 +70,13 @@ beforeEach(() => {
 })
 
 describe('Reminders tab in the shell', () => {
-  it('has a fourth entry in the bar and the sidebar; a tap highlights it and writes the full route', async () => {
+  it('has a fourth entry in the bar; a tap highlights it and writes the full route', async () => {
     mount()
     await screen.findByRole('heading', { name: 'Books' })
     fireEvent.click(bar().getByRole('button', { name: 'Reminders' }))
     await screen.findByRole('heading', { name: 'Reminders', level: 1 })
     expect(window.location.hash).toBe('#/reminders/subscriptions')
     expect(bar().getByRole('button', { name: 'Reminders' }).getAttribute('aria-current')).toBe('page')
-    // in the sidebar the Subscriptions sub-item is the announced current page
-    expect(sidebar().getByRole('button', { name: 'Subscriptions' }).getAttribute('aria-current')).toBe('true')
     expect(localStorage.getItem('rwx.tab.u1')).toBe('reminders')
   })
 
@@ -92,7 +87,7 @@ describe('Reminders tab in the shell', () => {
     )
     mount()
     await screen.findByRole('heading', { name: 'Books' })
-    fireEvent.click(sidebar().getByRole('button', { name: 'Reminders' }))
+    fireEvent.click(bar().getByRole('button', { name: 'Reminders' }))
     expect(window.location.hash).toBe('#/reminders/licenses')
     expect(segment('Licenses').getAttribute('aria-pressed')).toBe('true')
   })

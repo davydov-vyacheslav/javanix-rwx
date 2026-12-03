@@ -281,7 +281,7 @@ export function ListScreen<T extends ListItem & { version: number }>({
   )
   const typeSegments = segments && (
     <Segments
-      className={wide ? 'w-56 lg:w-[17rem]' : 'mt-2'}
+      className={wide ? 'order-last w-full lg:order-none lg:w-[17rem]' : 'mt-2'}
       label={t(locale, 'media.type.label')}
       options={TYPE_OPTIONS.map((o) => ({ key: o.key, label: t(locale, o.label) }))}
       value={filters.type}
@@ -320,7 +320,7 @@ export function ListScreen<T extends ListItem & { version: number }>({
         </header>
         {wide ? (
           !bare && (
-            <div className="flex h-14 items-center gap-2 pb-3">
+            <div className="flex flex-wrap items-center gap-2 pb-3 lg:h-14 lg:flex-nowrap">
               {search}
               {typeSegments}
               {filterButton}

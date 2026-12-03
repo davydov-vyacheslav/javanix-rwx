@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor, act } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { json } from '../../test/fixtures'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LOGOUT_URL, json, logoutResponse, stubLocationAssign } from '../../test/fixtures'
 import { authSignal, createApiClient } from '../../api/client'
 import { useLogout, useMe } from './useMe'
 
@@ -23,6 +23,7 @@ function stub(handler: (req: Request) => Response) {
 }
 
 beforeEach(() => authSignal.reset())
+afterEach(() => vi.unstubAllGlobals())
 
 describe('CSRF header', () => {
   it('is sent on POST, PATCH, DELETE and not on GET', async () => {
@@ -56,14 +57,39 @@ describe('401 handling', () => {
 })
 
 describe('useLogout', () => {
-  it('POSTs logout with CSRF and marks signed out', async () => {
-    const { api, calls } = stub(() => new Response(null, { status: 204 }))
+  it('POSTs logout with CSRF and leaves for the end-session URL without a signed-out flash', async () => {
+    const { api, calls } = stub(logoutResponse)
+    const assign = stubLocationAssign()
     const { result } = renderHook(() => useLogout(api), { wrapper })
     await act(() => result.current.mutateAsync())
     expect(first(calls).method).toBe('POST')
     expect(first(calls).url).toContain('/api/v1/auth/logout')
     expect(first(calls).headers.get('X-XSRF-TOKEN')).toBe('tok')
-    expect(authSignal.isSignedOut()).toBe(true)
+    expect(authSignal.isSignedOut()).toBe(false)
+    expect(assign).toHaveBeenCalledWith(LOGOUT_URL)
+  })
+
+  it.each([
+    ['/', '/'],
+    ['/login', '/login'],
+    ['javascript:alert(1)', '/'],
+    ['//evil.example/x', '/'],
+    ['data:text/html,x', '/'],
+  ])('only follows http(s) or a local path: %s -> %s', async (redirectUrl, expected) => {
+    const { api } = stub(() => json({ redirectUrl }))
+    const assign = stubLocationAssign()
+    const { result } = renderHook(() => useLogout(api), { wrapper })
+    await act(() => result.current.mutateAsync())
+    expect(assign).toHaveBeenCalledWith(expected)
+  })
+
+  it('stays on the page when logout fails', async () => {
+    const { api } = stub(() => json({ code: 'forbidden' }, 403))
+    const assign = stubLocationAssign()
+    const { result } = renderHook(() => useLogout(api), { wrapper })
+    await act(() => result.current.mutateAsync().catch(() => {}))
+    expect(assign).not.toHaveBeenCalled()
+    expect(authSignal.isSignedOut()).toBe(false)
   })
 })
 

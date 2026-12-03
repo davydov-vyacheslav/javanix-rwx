@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { authSignal } from '../../api/client'
 import { t } from '../../i18n'
-import { ME, json, mountSettings, settings } from '../../test/fixtures'
+import { LOGOUT_URL, ME, json, mountSettings, settings, stubLocationAssign } from '../../test/fixtures'
 import type { UserSettings } from './useSettings'
 import { captureInstallEvents } from '../../pwa/install'
 import { zoneOptions } from './TimezoneSection'
@@ -21,7 +21,10 @@ beforeEach(() => {
   window.history.replaceState(null, '', '/#/settings')
 })
 
-afterEach(() => vi.unstubAllEnvs())
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
+})
 
 describe('Settings screen', () => {
   it.each([
@@ -33,58 +36,64 @@ describe('Settings screen', () => {
     expect(await screen.findByText(text)).toBeTruthy()
   })
 
-  it('shows the name, sections in order, Sources in its slot', async () => {
+  it('has no account section (the header has the profile menu), sections in order', async () => {
     mount({})
-    expect(await screen.findByText('octo cat')).toBeTruthy()
+    await screen.findByRole('heading', { level: 2, name: 'Sources' })
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-    expect(headings).toEqual(['Account', 'Sources', 'Language and timezone', 'Account data'])
+    expect(headings).toEqual(['Sources', 'Language and timezone', 'About', 'Account data'])
+    expect(screen.queryByText('octo cat')).toBeNull()
   })
 
-  it('desktop layout classes: select looks as on phones, without an outline, centered actions', async () => {
+  it('phones have Sign out at the end (no header there) and it posts with CSRF', async () => {
+    const { calls } = mount({})
+    const assign = stubLocationAssign()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(LOGOUT_URL))
+    expect(authSignal.isSignedOut()).toBe(false)
+    const out = calls.find((c) => c.url.endsWith('/auth/logout'))!
+    expect(out.method).toBe('POST')
+    expect(out.headers.get('X-XSRF-TOKEN')).toBe('tok')
+  })
+
+  it('wide screens have no Sign out row (the header has it)', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: q.includes('min-width: 768px'),
+      media: q,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
     mount({})
-    await screen.findByText('octo cat')
-    const select = screen.getByRole('combobox', { name: 'Language' })
+    await screen.findByRole('heading', { level: 2, name: 'Sources' })
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
+  })
+
+  it('About shows the version and a safe link to the source code', async () => {
+    vi.stubEnv('VITE_APP_VERSION', '1.2.3')
+    mount({})
+    expect(await screen.findByText('RWX 1.2.3')).toBeTruthy()
+    const link = screen.getByRole('link', { name: /Source code/ })
+    expect(link.getAttribute('href')).toBe('https://github.com/davydov-vyacheslav/javanix-rwx')
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toContain('noopener')
+  })
+
+  it('desktop layout classes: select looks as on phones, without an outline', async () => {
+    mount({})
+    const select = await screen.findByRole('combobox', { name: 'Language' })
     expect(select.className).not.toContain('md:bg-surface-2')
     expect(select.className).toMatch(/(^| )outline-none/)
-    expect(screen.getByRole('button', { name: 'Sign out' }).className).not.toContain('text-left')
   })
 
-  it('puts the App group between Language and Account data when installable', async () => {
+  it('puts the App group between Language and About when installable', async () => {
     const e = new Event('beforeinstallprompt', { cancelable: true })
     Object.assign(e, { prompt: () => Promise.resolve() })
     captureInstallEvents()
     window.dispatchEvent(e)
     mount({})
-    await screen.findByText('octo cat')
+    await screen.findByRole('heading', { level: 2, name: 'Sources' })
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-    expect(headings).toEqual(['Account', 'Sources', 'Language and timezone', 'App', 'Account data'])
+    expect(headings).toEqual(['Sources', 'Language and timezone', 'App', 'About', 'Account data'])
     window.dispatchEvent(new Event('appinstalled'))
-  })
-
-  it('shows initials when avatarUrl is null', () => {
-    mount({})
-    expect(screen.getByTestId('avatar-initials').textContent).toBe('OC')
-    expect(document.querySelector('img')).toBeNull()
-  })
-
-  it('shows the image, and initials after it fails to load', () => {
-    mount({}, undefined, { me: { ...ME, avatarUrl: 'http://localhost/a.png' } })
-    const img = document.querySelector('img')!
-    expect(img.getAttribute('src')).toBe('http://localhost/a.png')
-    fireEvent.error(img)
-    expect(document.querySelector('img')).toBeNull()
-    expect(screen.getByTestId('avatar-initials').textContent).toBe('OC')
-  })
-
-  it('Sign out posts with CSRF', async () => {
-    const { calls } = mount({})
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
-    await waitFor(() => expect(authSignal.isSignedOut()).toBe(true))
-    expect(await screen.findByRole('link', { name: 'Sign in with GitHub' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
-    const out = calls.find((c) => c.url.endsWith('/auth/logout'))!
-    expect(out.method).toBe('POST')
-    expect(out.headers.get('X-XSRF-TOKEN')).toBe('tok')
   })
 })
 

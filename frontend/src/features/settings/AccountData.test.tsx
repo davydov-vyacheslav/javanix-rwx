@@ -140,7 +140,7 @@ describe('Delete account', () => {
     open()
     fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }))
     await waitFor(() => expect(authSignal.isSignedOut()).toBe(true))
-    expect(await screen.findByRole('link', { name: 'Sign in with GitHub' })).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeTruthy()
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(calls).toHaveLength(1)
     expect(calls[0]!.method).toBe('DELETE')
@@ -182,7 +182,7 @@ describe('Delete account', () => {
     fireEvent.click(confirm)
     release()
     await waitFor(() => expect(authSignal.isSignedOut()).toBe(true))
-    expect(await screen.findByRole('link', { name: 'Sign in with GitHub' })).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeTruthy()
     expect(calls).toHaveLength(1)
   })
 

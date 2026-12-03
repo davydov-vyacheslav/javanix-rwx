@@ -33,7 +33,7 @@ describe('signed-out screen', () => {
     expect(icon.getAttribute('alt')).toBe('')
     expect(screen.getByText(t('en', 'login.required')).textContent).toBe('Sign in to get access.')
     expect(screen.getByRole('link', { name: t('en', 'login.signIn') }).getAttribute('href')).toBe(
-      '/oauth2/authorization/github',
+      '/oauth2/authorization/idp',
     )
     expect(screen.getByText(t('en', 'login.note'))).toBeTruthy()
     expect(screen.queryByText(/mock|dev login/i)).toBeNull()
@@ -42,22 +42,39 @@ describe('signed-out screen', () => {
   it('the sidebar is decoration only: aria-hidden, inert, no nav, links or buttons, dimmed labels', () => {
     render(<LoginPage locale="en" />)
     expect(screen.queryByRole('navigation')).toBeNull()
-    const side = document.querySelector('[aria-hidden="true"][inert]') as HTMLElement
+    const side = document.querySelector('aside[aria-hidden="true"][inert]') as HTMLElement
     expect(side).not.toBeNull()
     expect(side.className).toContain('opacity-40')
-    expect(side.querySelectorAll('button, a, nav, [aria-current]')).toHaveLength(0)
     for (const key of ['nav.media', 'nav.books', 'nav.movies', 'nav.reminders', 'nav.settings'] as const) {
       expect(within(side).getByText(t('en', key))).toBeTruthy()
     }
-    // the only link and no buttons are reachable by assistive tech
-    expect(screen.getAllByRole('link')).toHaveLength(1)
-    expect(screen.queryAllByRole('button')).toHaveLength(0)
   })
 
-  it('has no bottom tab bar', () => {
+  it('everything focusable or navigable in the frame is inert and hidden; only Sign in stays reachable', () => {
+    const { container } = render(<LoginPage locale="en" />)
+    const hidden = (el: Element) => el.closest('[inert][aria-hidden="true"]') !== null
+    const focusable = [...container.querySelectorAll('a, button, input, select, textarea, [tabindex]')]
+    const inFrame = focusable.filter(hidden)
+    expect(inFrame.length).toBeGreaterThan(0) // the picture does contain links; the check is not vacuous
+    const reachable = [...container.querySelectorAll('nav, a, button, [tabindex], [aria-current]')].filter(
+      (el) => !hidden(el),
+    )
+    expect(reachable).toEqual([screen.getByRole('link', { name: t('en', 'login.signIn') })])
+  })
+
+  it('the header strip is decoration only: the brand, no switcher, no profile', () => {
+    render(<LoginPage locale="en" />)
+    const strip = document.querySelector('header')!.parentElement as HTMLElement
+    expect(strip.hasAttribute('inert')).toBe(true)
+    expect(strip.getAttribute('aria-hidden')).toBe('true')
+    expect(strip.className).toContain('opacity-40')
+    expect(within(strip).getByText('RWX')).toBeTruthy()
+    expect(strip.querySelectorAll('button')).toHaveLength(0)
+  })
+
+  it('has no tab bar', () => {
     render(<LoginPage locale="en" />)
     expect(screen.queryByRole('navigation', { name: t('en', 'nav.label') })).toBeNull()
-    expect(document.querySelectorAll('nav')).toHaveLength(0)
   })
 
   it.each(['en', 'ru', 'uk'] as Locale[])('error state in %s', (locale) => {
@@ -81,18 +98,20 @@ describe('signed-out screen', () => {
     expect(link.getAttribute('aria-disabled')).toBeNull()
   })
 
-  it('redirecting: a click swaps the mark for a spinner and blocks a second click; pageshow restores', () => {
+  it('redirecting: a click shows a spinner and blocks a second click; pageshow restores', () => {
     render(<LoginPage locale="en" />)
     const link = screen.getByRole('link', { name: t('en', 'login.signIn') })
-    expect(link.querySelector('svg')).not.toBeNull()
+    const spinner = () => link.querySelector('span[aria-hidden="true"]')
+    expect(link.querySelector('svg')).toBeNull()
+    expect(spinner()).toBeNull()
     // jsdom does not navigate; the first click must not be prevented
     expect(fireEvent.click(link)).toBe(true)
     expect(link.getAttribute('aria-disabled')).toBe('true')
-    expect(link.querySelector('svg')).toBeNull()
+    expect(spinner()).not.toBeNull()
     expect(fireEvent.click(link)).toBe(false)
     act(() => void window.dispatchEvent(new Event('pageshow')))
     expect(link.getAttribute('aria-disabled')).toBeNull()
-    expect(link.querySelector('svg')).not.toBeNull()
+    expect(spinner()).toBeNull()
   })
 
   it('leaves a deep link hash untouched', () => {

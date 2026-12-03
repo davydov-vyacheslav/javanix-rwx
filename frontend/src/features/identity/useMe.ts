@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { authSignal, client as defaultClient, type ApiClient } from '../../api/client'
 import type { components } from '../../api/schema'
 
@@ -33,16 +33,29 @@ export function useMe(api: ApiClient = defaultClient) {
   }
 }
 
+/** The server builds the end-session URL from its configuration; still, only http(s) or a path of this origin is followed. */
+function safeRedirect(url: string): string {
+  if (url.startsWith('/') && !url.startsWith('//')) return url
+  try {
+    const { protocol } = new URL(url)
+    if (protocol === 'https:' || protocol === 'http:') return url
+  } catch {
+    // not a URL
+  }
+  return '/'
+}
+
 export function useLogout(api: ApiClient = defaultClient) {
-  const qc = useQueryClient()
   return useMutation({
     mutationFn: async () => {
-      const { response } = await api.POST('/api/v1/auth/logout')
-      if (!response.ok) throw new Error(`logout ${response.status}`)
+      const { data, response } = await api.POST('/api/v1/auth/logout')
+      if (!data) throw new Error(`logout ${response.status}`)
+      return safeRedirect(data.redirectUrl)
     },
-    onSuccess: () => {
-      qc.clear()
-      authSignal.raise()
+    // The identity provider's end-session page ends the portal session too, so leave the app: the navigation
+    // drops all in-memory state, and nothing is raised or cleared first so the signed-out screen never flashes
+    onSuccess: (redirectUrl) => {
+      window.location.assign(redirectUrl)
     },
   })
 }

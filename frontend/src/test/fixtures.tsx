@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
+import { vi } from 'vitest'
 import { createApiClient } from '../api/client'
 import { LoginPage } from '../features/identity/LoginPage'
 import { ME_KEY, useSignedOut, type Me } from '../features/identity/useMe'
@@ -72,7 +73,7 @@ export function mountSettings(
       if (!reading) calls.push(req)
       if (path === '/api/v1/auth/logout') {
         loggedOut = true
-        return new Response(null, { status: 204 })
+        return logoutResponse()
       }
       if (reading && path === '/api/v1/me') return loggedOut ? json({ code: 'unauthorized' }, 401) : json(me)
       if (reading) return json(current)
@@ -97,3 +98,13 @@ export function mountSettings(
   )
   return { calls, qc }
 }
+
+/** Logout navigates the browser away; jsdom cannot, so record the target instead. */
+export function stubLocationAssign() {
+  const assign = vi.fn()
+  vi.stubGlobal('location', { ...window.location, assign })
+  return assign
+}
+
+export const LOGOUT_URL = 'https://idp.example/end-session?state=s'
+export const logoutResponse = () => json({ redirectUrl: LOGOUT_URL })

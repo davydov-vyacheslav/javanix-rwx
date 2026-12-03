@@ -1,10 +1,10 @@
 import type { Messages } from './en'
 
 export const ru: Messages = {
-  'login.signIn': 'Войти через GitHub',
+  'login.signIn': 'Войти',
   'login.error': 'Не удалось войти. Попробуйте ещё раз.',
   'login.required': 'Войдите, чтобы получить доступ.',
-  'login.note': 'Впервые здесь? Вход создаст аккаунт. RWX использует GitHub только для входа.',
+  'login.note': 'Впервые здесь? Вход создаст аккаунт.',
   'login.offline': 'Вы не в сети. Подключитесь, чтобы войти.',
   'app.unreachable': 'Не удаётся связаться с сервером',
   'app.retry': 'Повторить',
@@ -12,10 +12,11 @@ export const ru: Messages = {
   'app.update.reload': 'Обновить',
   'app.loading': 'Загрузка',
   'settings.title': 'Настройки',
-  'settings.account': 'Аккаунт',
-  'settings.signedInAs': 'Вы вошли как',
   'settings.signOut': 'Выйти',
   'settings.signOutFailed': 'Не удалось выйти. Попробуйте ещё раз.',
+  'settings.about': 'О приложении',
+  'settings.version': 'Версия',
+  'settings.source': 'Исходный код',
   'settings.region': 'Язык и часовой пояс',
   'settings.language': 'Язык',
   'settings.timezone': 'Часовой пояс',

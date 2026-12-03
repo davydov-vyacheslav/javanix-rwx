@@ -293,8 +293,9 @@ describe('fixed geometry', () => {
     renderList(MoviesScreen, [movie({ title: 'Alien' }), movie({ title: 'Dark', type: 'tv' })])
     await screen.findByText('Alien')
     expect(rhythm()).toEqual(b)
-    expect(b.toolbar).toContain('h-14')
-    expect(b.toolbar).not.toContain('flex-wrap')
+    // a fixed one-row toolbar from lg; below it wraps so long labels (ru, uk) are not clipped
+    expect(b.toolbar).toContain('lg:h-14')
+    expect(b.toolbar).toContain('lg:flex-nowrap')
   })
 
   it('uses a fixed table layout with a width class on every column but Name', async () => {

@@ -26,7 +26,7 @@ export function Toast({
     return () => clearTimeout(id)
   }, [message, durationMs])
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5rem)] z-50 md:bottom-6 md:left-[var(--sidebar-w)] flex justify-center px-4">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5rem)] z-50 md:bottom-[calc(env(safe-area-inset-bottom)+1.5rem)] md:left-[var(--sidebar-w)] flex justify-center px-4">
       <div
         role={tone === 'error' ? 'alert' : 'status'}
         className={`${tone === 'error' ? 'bg-danger-bg text-danger' : 'bg-surface-2 text-ink'} text-body pointer-events-auto flex min-h-11 max-w-md items-center gap-3 rounded-md py-1 pr-1 pl-4 font-medium`}

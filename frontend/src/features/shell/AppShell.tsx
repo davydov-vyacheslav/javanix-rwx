@@ -1,3 +1,11 @@
+import {
+  AppHeader,
+  AppShell as PortalShell,
+  labelsByLocale,
+  SideNav,
+  type AppEntry,
+  type NavItem,
+} from '@davydov-vyacheslav/widgets'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { ApiClient } from '../../api/client'
 import { t, type Locale, type MessageKey } from '../../i18n'
@@ -10,14 +18,15 @@ import { useRemindersState } from '../reminders/listState'
 import { RemindersScreen } from '../reminders/RemindersScreen'
 import type { ReminderType } from '../reminders/types'
 import { Toast } from '../../components/Toast'
+import { useWide } from '../../components/useWide'
+import { useLogout } from '../identity/useMe'
+import { useAppsUrl } from './usePortal'
 import { useServiceWorkerUpdate } from '../../pwa/useServiceWorkerUpdate'
 import { SettingsScreen } from '../settings/SettingsScreen'
 
 export type Tab = 'books' | 'movies' | 'reminders' | 'settings'
-type MediaTab = 'books' | 'movies'
 
-const MEDIA_TABS = ['books', 'movies'] as const
-const REMINDER_SEGMENTS = ['subscriptions', 'licenses'] as const
+const RWX_ENTRY: readonly AppEntry[] = [{ id: 'rwx', name: 'RWX', url: `${window.location.origin}/` }]
 
 const TABS: { id: Tab; label: MessageKey; icon: ReactNode }[] = [
   { id: 'books', label: 'nav.books', icon: <BookIcon size={24} /> },
@@ -53,6 +62,8 @@ function useTab(userId: string, segment: ReminderType): [Tab, (tab: Tab) => void
   useEffect(() => {
     // the only history entry without a hash is the launch one, so an empty hash (Back to it) means the launch tab
     const onHash = () => {
+      // a fragment that is not a route (the widgets skip link) scrolls and focuses only
+      if (window.location.hash && !window.location.hash.startsWith('#/')) return
       const [first] = hashParts()
       setTab(first ? (parseTab(first) ?? 'books') : launchTab)
     }
@@ -95,6 +106,28 @@ function useReminderRoute(segment: ReminderType, setSegment: (s: ReminderType) =
   }, [segment, setSegment])
 }
 
+/**
+ * The widgets skip link is `<a href="#...-main">`: followed natively it replaces the route in the URL (`#/books`), and a
+ * reload would open the launch tab. Focus the target without touching the URL instead.
+ */
+function useSkipLink(active: boolean) {
+  useEffect(() => {
+    if (!active) return
+    const onClick = (event: MouseEvent) => {
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a.pw-skip') : null
+      if (!link) return
+      const main = document.getElementById(link.hash.slice(1))
+      if (!main) return
+      event.preventDefault()
+      if (!main.hasAttribute('tabindex')) main.tabIndex = -1
+      main.focus()
+      main.scrollIntoView?.({ block: 'start' })
+    }
+    document.addEventListener('click', onClick)
+    return () => document.removeEventListener('click', onClick)
+  }, [active])
+}
+
 /** One tab's screen: hidden (display none) and inert while inactive, so it is neither focusable nor announced. */
 function TabPane({ active, children }: { active: boolean; children: ReactNode }) {
   return (
@@ -106,15 +139,13 @@ function TabPane({ active, children }: { active: boolean; children: ReactNode })
 
 const barButton = (current: boolean) =>
   `text-[10px] min-[375px]:text-tab flex min-h-14 w-full flex-col items-center justify-center gap-0.5 px-1 active:opacity-70 ${current ? 'text-accent font-semibold' : 'text-ink-2'}`
-const sideButton = (current: boolean) =>
-  `text-input flex min-h-11 w-full items-center gap-3 rounded-md px-3 active:opacity-70 ${current ? 'bg-accent-soft text-accent font-semibold' : 'text-ink-2'}`
 
-/** The phone bottom tab bar: four tabs, icon above label; hidden from `md`. */
+/** The phone bottom tab bar: four tabs, icon above label; phones only. */
 function TabBar({ tab, locale, onTab }: { tab: Tab; locale: Locale; onTab: (tab: Tab) => void }) {
   return (
     <nav
       aria-label={t(locale, 'nav.label')}
-      className="border-separator shrink-0 border-t-[0.5px] bg-[var(--tab-bg)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur-xl md:hidden"
+      className="border-separator shrink-0 border-t-[0.5px] bg-[var(--tab-bg)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur-xl"
     >
       <ul className="flex">
         {TABS.map((x) => (
@@ -135,135 +166,60 @@ function TabBar({ tab, locale, onTab }: { tab: Tab; locale: Locale; onTab: (tab:
   )
 }
 
-/**
- * The left sidebar from `md` up: three always-expanded parents (Media, Reminders, Settings), the first two with
- * sub-items. Media has no route: its button opens the last used media tab.
- */
-function Sidebar({
-  tab,
-  mediaTab,
-  segment,
-  locale,
-  decorative,
-  onTab,
-  onSegment,
-}: {
-  tab: Tab | null
-  mediaTab: MediaTab
-  segment: ReminderType
-  locale: Locale
-  /** Signed-out look: labels only, no nav landmark, no controls, hidden from assistive tech and focus. */
-  decorative?: boolean
-  onTab: (tab: Tab) => void
-  onSegment: (segment: ReminderType) => void
-}) {
-  const media = tab === 'books' || tab === 'movies'
-  const groups: {
-    id: string
-    label: MessageKey
-    icon: ReactNode
-    current: boolean
-    open: () => void
-    itemsLabel?: MessageKey
-    items?: { label: MessageKey; current: boolean; open: () => void }[]
-  }[] = [
+/** The wide navigation tree. Media and Reminders only expand; the leaves carry the hash routes. */
+function navTree(locale: Locale): NavItem[] {
+  const leaf = (id: string, label: MessageKey, href: string): NavItem => ({ id, label: t(locale, label), href })
+  return [
     {
       id: 'media',
-      label: 'nav.media',
+      label: t(locale, 'nav.media'),
       icon: <ShelfIcon size={24} />,
-      current: media,
-      open: () => onTab(mediaTab),
-      itemsLabel: 'nav.media',
-      items: MEDIA_TABS.map((id) => ({
-        label: `nav.${id}`,
-        current: tab === id,
-        open: () => onTab(id),
-      })),
+      children: [leaf('books', 'nav.books', '#/books'), leaf('movies', 'nav.movies', '#/movies')],
     },
     {
       id: 'reminders',
-      label: 'nav.reminders',
+      label: t(locale, 'nav.reminders'),
       icon: <BellIcon size={24} />,
-      current: tab === 'reminders',
-      open: () => onTab('reminders'),
-      itemsLabel: 'reminders.segments',
-      items: REMINDER_SEGMENTS.map((key) => ({
-        label: `reminders.${key}`,
-        current: tab === 'reminders' && segment === key,
-        open: () => onSegment(key),
-      })),
+      children: [
+        leaf('subscriptions', 'reminders.subscriptions', '#/reminders/subscriptions'),
+        leaf('licenses', 'reminders.licenses', '#/reminders/licenses'),
+      ],
     },
-    {
-      id: 'settings',
-      label: 'nav.settings',
-      icon: <GearIcon size={24} />,
-      current: tab === 'settings',
-      open: () => onTab('settings'),
-    },
+    { ...leaf('settings', 'nav.settings', '#/settings'), icon: <GearIcon size={24} /> },
   ]
-  const Root = decorative ? 'div' : 'nav'
-  const Item = decorative ? 'span' : 'button'
-  const controlProps = (current: boolean, open: () => void, currentValue: 'page' | 'true') =>
-    decorative ? {} : { type: 'button' as const, 'aria-current': current ? currentValue : undefined, onClick: open }
-  return (
-    <Root
-      {...(decorative ? { 'aria-hidden': true, inert: true } : { 'aria-label': t(locale, 'nav.label') })}
-      className={`border-separator bg-surface hidden w-[var(--sidebar-w)] shrink-0 overflow-y-auto border-r-[0.5px] p-3 md:block ${decorative ? 'opacity-40' : ''}`}
-    >
-      <ul className="flex flex-col gap-1">
-        {groups.map((g) => (
-          <li key={g.id}>
-            {/* only the leaf is announced as current: a parent with sub-items keeps just the highlight */}
-            <Item {...controlProps(g.current && !g.items, g.open, 'page')} className={sideButton(g.current)}>
-              {g.icon}
-              <span className="max-w-full truncate">{t(locale, g.label)}</span>
-            </Item>
-            {g.items && g.itemsLabel && (
-              <ul
-                aria-label={decorative ? undefined : t(locale, g.itemsLabel)}
-                className="mt-0.5 flex flex-col gap-0.5 pl-9"
-              >
-                {g.items.map((item) => (
-                  <li key={item.label}>
-                    <Item
-                      {...controlProps(item.current, item.open, 'true')}
-                      className={`text-body flex min-h-11 w-full items-center rounded-md px-3 active:opacity-70 ${item.current ? 'bg-accent-soft text-accent font-semibold' : 'text-ink-2'}`}
-                    >
-                      <span className="max-w-full truncate">{t(locale, item.label)}</span>
-                    </Item>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
-        ))}
-      </ul>
-    </Root>
-  )
 }
 
-/** The sidebar as a picture for the signed-out screen: the same widths, borders and labels, nothing to operate. */
-export function DecorativeSidebar({ locale }: { locale: Locale }) {
+const brand = <img src="/icon-192.png" alt="" width={28} height={28} className="rounded-[22%]" />
+
+/**
+ * Signed-out wide frame as a picture: a header strip and a sidebar with the real components, all groups open,
+ * dimmed, inert and hidden from assistive tech, so the panel keeps its left and top edges after sign-in.
+ */
+export function DecorativeFrame({ locale, children }: { locale: Locale; children: ReactNode }) {
+  const nav = navTree(locale)
   return (
-    <Sidebar
-      decorative
-      tab={null}
-      mediaTab="books"
-      segment="subscriptions"
-      locale={locale}
-      onTab={() => {}}
-      onSegment={() => {}}
-    />
+    <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
+      <div aria-hidden="true" inert className="hidden opacity-40 md:block">
+        <AppHeader appName="RWX" logo={brand} />
+      </div>
+      <div className="flex min-h-0 flex-1">
+        <aside aria-hidden="true" inert className="pw-sidebar hidden self-stretch opacity-40 md:block">
+          <SideNav items={nav} defaultExpandedIds={['media', 'reminders']} />
+        </aside>
+        {children}
+      </div>
+    </div>
   )
 }
 
 /**
- * Signed-in shell: one scroll region (safe-area top) above the bottom tab bar (safe-area bottom); from `md` up
- * the tab bar is a left sidebar and the region fills the rest. A tab's
- * screen mounts the first time it is opened and then stays mounted (search text, sheets, toasts survive);
- * inactive screens are `hidden` + `inert`, which also hides their fixed FAB, toast and sheets. Browsers drop
- * the scroll offset of a region whose content disappears, so the shell keeps one offset per tab and restores
- * it on switch. Tapping the current tab scrolls the region to the top.
+ * Signed-in shell. Phones: one scroll region (safe-area top) above the bottom tab bar (safe-area bottom). From `md`
+ * up the shared widgets shell (header, switcher, profile menu, sidebar) frames the same screens and its `main` is the
+ * scroll region. The screens are one subtree rendered in either frame, so a breakpoint crossing remounts them (server
+ * data and filters survive). A tab's screen mounts the first time it is opened and then stays mounted (search text,
+ * sheets, toasts survive); inactive screens are `hidden` + `inert`, which also hides their fixed FAB, toast and sheets.
+ * Browsers drop the scroll offset of a region whose content disappears, so the shell keeps one offset per tab and
+ * restores it on switch. Activating the current tab scrolls the region to the top.
  */
 export function AppShell({ me, api, locale }: { me: Me; api?: ApiClient; locale: Locale }) {
   const reminders = useRemindersState({ userId: me.id, api })
@@ -271,12 +227,15 @@ export function AppShell({ me, api, locale }: { me: Me; api?: ApiClient; locale:
   const { setSegment } = reminders
   const [tab, select] = useTab(me.id, segment)
   useReminderRoute(segment, setSegment)
-  // the Media parent opens the last used media tab; memory only, adjusted during render like `visited`
-  const [mediaTab, setMediaTab] = useState<MediaTab>(tab === 'movies' ? 'movies' : 'books')
-  if ((tab === 'books' || tab === 'movies') && tab !== mediaTab) setMediaTab(tab)
+  const wide = useWide()
+  const appsUrl = useAppsUrl(wide, api)
+  useSkipLink(wide)
+  const logout = useLogout(api)
   const { updateReady, reload } = useServiceWorkerUpdate()
   const [updateDismissed, setUpdateDismissed] = useState(false)
-  const region = useRef<HTMLElement>(null)
+  // the scroll region is the `main` around the panes: RWX's own on phones, the widgets' on wide screens
+  const column = useRef<HTMLDivElement>(null)
+  const region = () => column.current?.closest('main') ?? null
   const offsets = useRef<Record<Tab, number>>({ books: 0, movies: 0, reminders: 0, settings: 0 })
   const [visited, setVisited] = useState<readonly Tab[]>([tab])
   // mount on first visit (state adjusted during render, the documented pattern: React re-renders at once)
@@ -284,16 +243,22 @@ export function AppShell({ me, api, locale }: { me: Me; api?: ApiClient; locale:
 
   // runs before paint and before the browser's clamp-scroll event, so the old tab's offset is not overwritten
   useLayoutEffect(() => {
-    if (region.current) region.current.scrollTop = offsets.current[tab]
-  }, [tab])
+    const el = region()
+    if (!el) return
+    el.scrollTop = offsets.current[tab]
+    const save = () => {
+      offsets.current[tab] = el.scrollTop
+    }
+    el.addEventListener('scroll', save)
+    return () => el.removeEventListener('scroll', save)
+  }, [tab, wide])
 
   function onTab(next: Tab) {
     if (next !== tab) {
-      if (region.current) offsets.current[tab] = region.current.scrollTop
       select(next)
       return
     }
-    region.current?.scrollTo?.({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+    region()?.scrollTo?.({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   }
 
   function onSegment(next: ReminderType) {
@@ -307,49 +272,43 @@ export function AppShell({ me, api, locale }: { me: Me; api?: ApiClient; locale:
     onSegment(next)
   }
 
-  return (
-    <div className="bg-bg text-ink flex h-dvh flex-col overflow-hidden md:flex-row">
-      <Sidebar tab={tab} mediaTab={mediaTab} segment={segment} locale={locale} onTab={onTab} onSegment={openSegment} />
-      <main
-        ref={region}
-        onScroll={(e) => {
-          offsets.current[tab] = e.currentTarget.scrollTop
-        }}
-        className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]"
-      >
-        {/* the table screens need more width than the phone column; the FAB offset follows --column-w */}
-        <div
-          className={`mx-auto w-full max-w-[var(--column-w)] ${tab === 'settings' ? 'md:[--column-w:56rem]' : 'md:[--column-w:64rem]'}`}
-        >
-          {visited.includes('books') && (
-            <TabPane active={tab === 'books'}>
-              <BooksScreen locale={locale} userId={me.id} api={api} />
-            </TabPane>
-          )}
-          {visited.includes('movies') && (
-            <TabPane active={tab === 'movies'}>
-              <MoviesScreen locale={locale} userId={me.id} api={api} />
-            </TabPane>
-          )}
-          {visited.includes('reminders') && (
-            <TabPane active={tab === 'reminders'}>
-              <RemindersScreen
-                locale={locale}
-                api={api}
-                state={reminders.state}
-                onSegment={onSegment}
-                onExpiring={reminders.setExpiring}
-              />
-            </TabPane>
-          )}
-          {visited.includes('settings') && (
-            <TabPane active={tab === 'settings'}>
-              <SettingsScreen me={me} api={api} locale={locale} />
-            </TabPane>
-          )}
-        </div>
-      </main>
-      <TabBar tab={tab} locale={locale} onTab={onTab} />
+  const panes = (
+    // the table screens need more width than the phone column; the FAB offset follows --column-w
+    <div
+      ref={column}
+      className={`mx-auto w-full max-w-[var(--column-w)] ${tab === 'settings' ? 'md:[--column-w:56rem]' : 'md:[--column-w:64rem]'}`}
+    >
+      {visited.includes('books') && (
+        <TabPane active={tab === 'books'}>
+          <BooksScreen locale={locale} userId={me.id} api={api} />
+        </TabPane>
+      )}
+      {visited.includes('movies') && (
+        <TabPane active={tab === 'movies'}>
+          <MoviesScreen locale={locale} userId={me.id} api={api} />
+        </TabPane>
+      )}
+      {visited.includes('reminders') && (
+        <TabPane active={tab === 'reminders'}>
+          <RemindersScreen
+            locale={locale}
+            api={api}
+            state={reminders.state}
+            onSegment={onSegment}
+            onExpiring={reminders.setExpiring}
+          />
+        </TabPane>
+      )}
+      {visited.includes('settings') && (
+        <TabPane active={tab === 'settings'}>
+          <SettingsScreen me={me} api={api} locale={locale} />
+        </TabPane>
+      )}
+    </div>
+  )
+
+  const toasts = (
+    <>
       {updateReady && !updateDismissed && (
         <Toast
           tone="info"
@@ -360,6 +319,50 @@ export function AppShell({ me, api, locale }: { me: Me; api?: ApiClient; locale:
           action={{ label: t(locale, 'app.update.reload'), onClick: reload }}
         />
       )}
+      {logout.isError && (
+        <Toast
+          message={t(locale, 'settings.signOutFailed')}
+          dismissLabel={t(locale, 'media.toast.dismiss')}
+          onDismiss={logout.reset}
+        />
+      )}
+    </>
+  )
+
+  if (wide) {
+    return (
+      <PortalShell
+        className="rwx-shell"
+        appName="RWX"
+        logo={brand}
+        nav={navTree(locale)}
+        activeNavId={tab === 'reminders' ? segment : tab}
+        onNavigate={(item, event) => {
+          // ctrl, cmd, shift and middle clicks keep the browser's own behaviour (open in a new tab or window)
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+          event.preventDefault()
+          if (item.id === 'subscriptions' || item.id === 'licenses') openSegment(item.id)
+          else onTab(item.id as Tab)
+        }}
+        appsUrl={appsUrl}
+        appsFallback={RWX_ENTRY}
+        currentAppId="rwx"
+        user={{ name: me.displayName, avatarUrl: me.avatarUrl ?? undefined }}
+        onLogout={() => logout.mutate()}
+        labels={labelsByLocale[locale]}
+      >
+        {panes}
+        {toasts}
+      </PortalShell>
+    )
+  }
+  return (
+    <div className="bg-bg text-ink flex h-dvh flex-col overflow-hidden">
+      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
+        {panes}
+      </main>
+      <TabBar tab={tab} locale={locale} onTab={onTab} />
+      {toasts}
     </div>
   )
 }

@@ -1,22 +1,24 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApiClient } from '../../api/client'
 import { t } from '../../i18n'
 import type { Me } from '../identity/useMe'
 import { AppShell } from './AppShell'
-import { json } from '../../test/fixtures'
+import { LOGOUT_URL, json, logoutResponse, stubLocationAssign } from '../../test/fixtures'
 
 const me = { id: 'u1', displayName: 'octo' } as Me
 
 const requests: string[] = []
 
-function mount(locale: 'en' | 'ru' | 'uk' = 'en') {
+function mount(locale: 'en' | 'ru' | 'uk' = 'en', appsUrl: string | null = null) {
   const api = createApiClient({
     baseUrl: 'http://localhost',
     fetch: (input) => {
-      requests.push(new Request(input).url)
-      return Promise.resolve(json([]))
+      const url = new Request(input).url
+      requests.push(url)
+      if (url.endsWith('/api/v1/auth/logout')) return Promise.resolve(logoutResponse())
+      return Promise.resolve(json(url.endsWith('/api/v1/portal') ? { appsUrl } : []))
     },
   })
   return render(
@@ -26,10 +28,22 @@ function mount(locale: 'en' | 'ru' | 'uk' = 'en') {
   )
 }
 
-const navs = () => screen.getAllByRole('navigation', { name: t('en', 'nav.label') })
-// jsdom has no CSS: both navs are in the tree; the sidebar comes first (hidden below md), the bottom bar last (hidden from md)
-const sidebar = () => within(navs()[0]!)
-const tabs = () => within(navs()[1]!)
+const tabs = () => within(screen.getByRole('navigation', { name: t('en', 'nav.label') }))
+
+let isWide = false
+const mediaListeners = new Set<() => void>()
+
+function stubWide(wide: boolean) {
+  isWide = wide
+  vi.stubGlobal('matchMedia', (q: string) => ({
+    get matches() {
+      return isWide && q.includes('min-width: 768px')
+    },
+    media: q,
+    addEventListener: (_: string, l: () => void) => mediaListeners.add(l),
+    removeEventListener: (_: string, l: () => void) => mediaListeners.delete(l),
+  }))
+}
 
 beforeEach(() => {
   requests.length = 0
@@ -37,73 +51,12 @@ beforeEach(() => {
   window.history.replaceState(null, '', '/')
 })
 
+afterEach(() => {
+  mediaListeners.clear()
+  vi.unstubAllGlobals()
+})
+
 describe('AppShell', () => {
-  it('renders the bottom bar and the sidebar, each hidden by a breakpoint class, with the same entries', async () => {
-    mount()
-    const [side, bar] = navs()
-    expect(navs()).toHaveLength(2)
-    expect(side!.className).toMatch(/\bhidden\b.*\bmd:block\b/)
-    expect(bar!.className).toMatch(/\bmd:hidden\b/)
-    expect(
-      sidebar()
-        .getAllByRole('button')
-        .map((b) => b.textContent),
-    ).toEqual(['Media', 'Books', 'Movies', 'Reminders', 'Subscriptions', 'Licenses', 'Settings'])
-    expect(
-      tabs()
-        .getAllByRole('button')
-        .map((b) => b.textContent),
-    ).toEqual(['Books', 'Movies', 'Reminders', 'Settings'])
-    expect(tabs().getByRole('button', { name: 'Books' }).getAttribute('aria-current')).toBe('page')
-    // a parent with sub-items is highlighted but only the leaf is announced as current
-    expect(sidebar().getByRole('button', { name: 'Media' }).hasAttribute('aria-current')).toBe(false)
-    expect(sidebar().getByRole('button', { name: 'Books' }).getAttribute('aria-current')).toBe('true')
-    await screen.findByRole('heading', { name: 'Books' })
-  })
-
-  it('sidebar sub-items are 44px targets and the media group is a labelled list', () => {
-    mount()
-    const list = sidebar().getByRole('list', { name: 'Media' })
-    for (const b of [
-      ...within(list).getAllByRole('button'),
-      ...sidebar().getAllByRole('button', { name: /^(Subscriptions|Licenses)$/ }),
-    ])
-      expect(b.className).toContain('min-h-11')
-  })
-
-  it('the Media parent opens the last used media tab, Books by default', async () => {
-    mount()
-    fireEvent.click(sidebar().getByRole('button', { name: 'Movies' }))
-    await screen.findByRole('heading', { name: 'Movies', level: 1 })
-    fireEvent.click(sidebar().getByRole('button', { name: 'Reminders' }))
-    expect(window.location.hash).toBe('#/reminders/subscriptions')
-    expect(sidebar().getByRole('button', { name: 'Media' }).hasAttribute('aria-current')).toBe(false)
-    fireEvent.click(sidebar().getByRole('button', { name: 'Media' }))
-    expect(window.location.hash).toBe('#/movies')
-    expect(sidebar().getByRole('button', { name: 'Media' }).hasAttribute('aria-current')).toBe(false)
-    expect(sidebar().getByRole('button', { name: 'Movies' }).getAttribute('aria-current')).toBe('true')
-    fireEvent.click(sidebar().getByRole('button', { name: 'Settings' }))
-    fireEvent.click(sidebar().getByRole('button', { name: 'Media' }))
-    expect(window.location.hash).toBe('#/movies')
-  })
-
-  it('the Media parent opens Books when no media tab was used', () => {
-    window.history.replaceState(null, '', '/#/settings')
-    mount()
-    fireEvent.click(sidebar().getByRole('button', { name: 'Media' }))
-    expect(window.location.hash).toBe('#/books')
-  })
-
-  it('a Reminders sub-item opens its segment from another tab', async () => {
-    mount()
-    fireEvent.click(sidebar().getByRole('button', { name: 'Licenses' }))
-    expect(window.location.hash).toBe('#/reminders/licenses')
-    expect(sidebar().getByRole('button', { name: 'Licenses' }).getAttribute('aria-current')).toBe('true')
-    expect(sidebar().getByRole('button', { name: 'Subscriptions' }).hasAttribute('aria-current')).toBe(false)
-    expect(sidebar().getByRole('button', { name: 'Reminders' }).hasAttribute('aria-current')).toBe(false)
-    await screen.findByRole('heading', { name: 'Reminders', level: 1 })
-  })
-
   it('table tabs widen the column to 64rem from md, Settings to 56rem', async () => {
     mount()
     const cap = screen.getByRole('main').firstElementChild as HTMLElement
@@ -114,25 +67,13 @@ describe('AppShell', () => {
     expect(cap.className).not.toContain('64rem')
   })
 
-  it('the sidebar navigates by hash and highlights the current entry in both navs', async () => {
-    mount()
-    fireEvent.click(sidebar().getByRole('button', { name: 'Movies' }))
-    await screen.findByRole('heading', { name: 'Movies', level: 1 })
-    expect(window.location.hash).toBe('#/movies')
-    expect(localStorage.getItem('rwx.tab.u1')).toBe('movies')
-    expect(tabs().getByRole('button', { name: 'Movies' }).getAttribute('aria-current')).toBe('page')
-    expect(tabs().getByRole('button', { name: 'Books' }).hasAttribute('aria-current')).toBe(false)
-    expect(sidebar().getByRole('button', { name: 'Books' }).hasAttribute('aria-current')).toBe(false)
-    expect(sidebar().getByRole('button', { name: 'Movies' }).getAttribute('aria-current')).toBe('true')
-    expect(sidebar().getByRole('button', { name: 'Movies' }).className).toContain('text-accent')
-  })
-
   it('renders four tabs; Books is current at first', async () => {
     mount()
     const buttons = tabs().getAllByRole('button')
     expect(buttons.map((b) => b.textContent)).toEqual(['Books', 'Movies', 'Reminders', 'Settings'])
     expect(tabs().getByRole('button', { name: 'Books' }).getAttribute('aria-current')).toBe('page')
     expect(buttons.filter((b) => b.hasAttribute('aria-current'))).toHaveLength(1)
+    expect(document.querySelector('.pw')).toBeNull()
     await screen.findByRole('heading', { name: 'Books' })
   })
 
@@ -218,15 +159,18 @@ describe('AppShell', () => {
 
   it('tab labels follow the locale', () => {
     mount('uk')
-    const [side, bottom] = screen.getAllByRole('navigation').map((nav) => within(nav))
-    const labels = (nav: ReturnType<typeof within>) => nav.getAllByRole('button').map((b: HTMLElement) => b.textContent)
-    expect(labels(bottom!)).toEqual(['Книги', 'Фільми', 'Нагадування', 'Налаштування'])
-    expect(labels(side!)).toEqual(['Медіа', 'Книги', 'Фільми', 'Нагадування', 'Підписки', 'Ліцензії', 'Налаштування'])
+    const bar = within(screen.getByRole('navigation'))
+    expect(bar.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Книги',
+      'Фільми',
+      'Нагадування',
+      'Налаштування',
+    ])
   })
 
   it('the tab bar sits in the safe area (tab target size is a ux-review item: jsdom has no layout)', () => {
     mount()
-    const nav = navs()[1]!
+    const nav = screen.getByRole('navigation')
     expect(nav.className).toContain('pb-[env(safe-area-inset-bottom)]')
   })
 
@@ -258,7 +202,7 @@ describe('AppShell', () => {
     const cap = screen.getByRole('main').firstElementChild as HTMLElement
     expect(cap.className).toContain('max-w-[var(--column-w)]')
     expect(cap.className).toContain('mx-auto')
-    for (const nav of navs()) expect(cap.contains(nav)).toBe(false)
+    expect(cap.contains(screen.getByRole('navigation'))).toBe(false)
   })
 
   it('inactive tabs are hidden, inert and aria-hidden; only the active one is in the accessibility tree', async () => {
@@ -300,6 +244,130 @@ describe('AppShell', () => {
   })
 })
 
+const sidebar = () => within(screen.getByRole('navigation', { name: 'Navigation' }))
+const leaf = (name: string) => sidebar().getByRole('link', { name })
+
+describe('AppShell on a wide screen', () => {
+  beforeEach(() => stubWide(true))
+
+  it('renders the widgets shell: one main, the sidebar tree and no tab bar', async () => {
+    mount()
+    await screen.findByRole('heading', { name: 'Books', level: 1 })
+    expect(screen.getAllByRole('main')).toHaveLength(1)
+    expect(document.querySelector('header.pw-header')).not.toBeNull()
+    expect(screen.queryByRole('navigation', { name: t('en', 'nav.label') })).toBeNull()
+    expect(
+      sidebar()
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Media', 'Reminders'])
+    expect(
+      sidebar()
+        .getAllByRole('link')
+        .map((b) => b.textContent),
+    ).toEqual(['Books', 'Movies', 'Settings'])
+  })
+
+  it('marks only the current leaf and routes by hash without a page load', async () => {
+    mount()
+    await screen.findByRole('heading', { name: 'Books', level: 1 })
+    expect(leaf('Books').getAttribute('aria-current')).toBe('page')
+    expect(sidebar().getByRole('button', { name: 'Media' }).hasAttribute('aria-current')).toBe(false)
+    expect(leaf('Books').getAttribute('href')).toBe('#/books')
+    expect(fireEvent.click(leaf('Movies'))).toBe(false) // default prevented
+    await screen.findByRole('heading', { name: 'Movies', level: 1 })
+    expect(window.location.hash).toBe('#/movies')
+    expect(leaf('Movies').getAttribute('aria-current')).toBe('page')
+    expect(leaf('Books').hasAttribute('aria-current')).toBe(false)
+  })
+
+  it('a Reminders leaf opens its segment; the group row only expands', async () => {
+    mount()
+    await screen.findByRole('heading', { name: 'Books', level: 1 })
+    fireEvent.click(sidebar().getByRole('button', { name: 'Reminders' }))
+    expect(window.location.hash).toBe('')
+    expect(sidebar().getByRole('button', { name: 'Reminders' }).getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(leaf('Licenses'))
+    expect(window.location.hash).toBe('#/reminders/licenses')
+    expect(leaf('Licenses').getAttribute('aria-current')).toBe('page')
+    expect(leaf('Licenses').getAttribute('href')).toBe('#/reminders/licenses')
+    await screen.findByRole('heading', { name: 'Licenses', level: 1 })
+    fireEvent.click(leaf('Subscriptions'))
+    expect(window.location.hash).toBe('#/reminders/subscriptions')
+  })
+
+  it('a modified click on a leaf keeps the browser default (new tab) and the tab stays', async () => {
+    mount()
+    await screen.findByRole('heading', { name: 'Books', level: 1 })
+    expect(fireEvent.click(leaf('Movies'), { ctrlKey: true })).toBe(true) // default not prevented
+    expect(fireEvent.click(leaf('Movies'), { metaKey: true })).toBe(true)
+    expect(window.location.hash).toBe('')
+    expect(leaf('Books').getAttribute('aria-current')).toBe('page')
+  })
+
+  it('the skip link focuses main and leaves the route in the URL', async () => {
+    mount()
+    await screen.findByRole('heading', { name: 'Books', level: 1 })
+    fireEvent.click(leaf('Movies'))
+    await screen.findByRole('heading', { name: 'Movies', level: 1 })
+    const skip = document.querySelector<HTMLAnchorElement>('a.pw-skip')!
+    expect(fireEvent.click(skip)).toBe(false) // default prevented: the hash is not rewritten
+    expect(window.location.hash).toBe('#/movies')
+    expect(document.activeElement).toBe(screen.getByRole('main'))
+  })
+
+  it('labels follow the locale', async () => {
+    mount('ru')
+    await screen.findByRole('heading', { name: 'Книги', level: 1 })
+    const nav = within(screen.getByRole('navigation', { name: 'Навигация' }))
+    expect(nav.getAllByRole('button').map((b) => b.textContent)).toEqual(['Медиа', 'Напоминания'])
+  })
+
+  it('shows the profile menu with the user, and the switcher only with an appsUrl', async () => {
+    mount()
+    expect(screen.getByRole('button', { name: /octo/ })).toBeTruthy()
+    await waitFor(() => expect(requests.some((u) => u.endsWith('/api/v1/portal'))).toBe(true))
+    expect(screen.queryByRole('button', { name: 'Apps' })).toBeNull()
+    cleanup()
+    mount('en', 'http://portal.test/apps.json')
+    expect(await screen.findByRole('button', { name: 'Apps' })).toBeTruthy()
+  })
+
+  it('Sign out in the profile menu runs the logout flow', async () => {
+    mount()
+    const assign = stubLocationAssign()
+    fireEvent.click(screen.getByRole('button', { name: /octo/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }))
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(LOGOUT_URL))
+  })
+
+  it('a fragment that is not a route (the skip link) does not change the tab', async () => {
+    window.history.replaceState(null, '', '/#/movies')
+    mount()
+    await screen.findByRole('heading', { name: 'Movies', level: 1 })
+    window.history.replaceState(null, '', '/#abc-main')
+    fireEvent(window, new HashChangeEvent('hashchange'))
+    expect(screen.getByRole('heading', { name: 'Movies', level: 1 })).toBeTruthy()
+    expect(leaf('Movies').getAttribute('aria-current')).toBe('page')
+  })
+
+  it('crossing the breakpoint keeps the route and restores the offset into the new region', async () => {
+    stubWide(false)
+    mount()
+    await screen.findByRole('heading', { name: 'Books', level: 1 })
+    const phone = screen.getByRole('main')
+    phone.scrollTop = 70
+    fireEvent.scroll(phone)
+    isWide = true
+    act(() => mediaListeners.forEach((l) => l()))
+    expect(document.querySelector('header.pw-header')).not.toBeNull()
+    expect(screen.getAllByRole('main')).toHaveLength(1)
+    expect(screen.getByRole('main')).not.toBe(phone)
+    expect(screen.getByRole('main').scrollTop).toBe(70)
+    expect(leaf('Books').getAttribute('aria-current')).toBe('page')
+  })
+})
+
 describe('update toast', () => {
   it('shows Reload on a waiting worker and calls reload', async () => {
     vi.resetModules()
@@ -328,5 +396,23 @@ describe('update toast', () => {
   it('shows no toast without a waiting worker', () => {
     mount()
     expect(screen.queryByText(t('en', 'app.update'))).toBeNull()
+  })
+})
+
+describe('portal request', () => {
+  const portalRequests = () => requests.filter((u) => u.endsWith('/api/v1/portal'))
+
+  it('is not made below 768px', async () => {
+    stubWide(false)
+    mount()
+    await screen.findByRole('heading', { name: 'Books', level: 1 })
+    expect(portalRequests()).toHaveLength(0)
+  })
+
+  it('is made once from 768px', async () => {
+    stubWide(true)
+    mount()
+    await screen.findByRole('heading', { name: 'Books', level: 1 })
+    await waitFor(() => expect(portalRequests()).toHaveLength(1))
   })
 })

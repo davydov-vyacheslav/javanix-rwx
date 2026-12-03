@@ -1,9 +1,14 @@
+/* The shared widgets stylesheet is unlayered and carries `.pw :focus-visible`; in its own layer, above base and below
+   components and utilities, it cannot override the focus rules of RWX content rendered inside the shell. */
+@layer theme, base, widgets, components, utilities;
 @import 'tailwindcss';
+@import '@davydov-vyacheslav/widgets/styles.css' layer(widgets);
 @import './theme.css';
 
 /* Wide screens (md, 768px): sidebar and content column widths; the list FAB lines up with the column using both. */
 :root {
-  --sidebar-w: 14rem;
+  /* the inset (phone landscape, notch on the left) widens the sidebar so its content keeps the widgets' width */
+  --sidebar-w: calc(var(--pw-sidebar-w, 14rem) + env(safe-area-inset-left));
   --column-w: 36rem;
 }
 
@@ -24,10 +29,41 @@ body,
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
-  /* programmatic focus after a tap or click (components/opener.ts): no ring for pointer users */
+}
+
+/* programmatic focus after a tap or click (components/opener.ts): no ring for pointer users; above the widgets layer */
+@layer components {
   [data-pointer-focus]:focus-visible {
     outline: none;
   }
+}
+
+/* the widgets' sidebar has no left inset (their header has); also the decorative one on the sign-in page */
+.pw-sidebar {
+  width: var(--sidebar-w);
+  padding-left: calc(0.5rem + env(safe-area-inset-left));
+}
+
+/* Wide shell: the widgets scroll the page by default; RWX keeps one viewport-high frame whose main is the scroller. */
+.rwx-shell {
+  height: 100dvh;
+  overflow: hidden;
+}
+.rwx-shell .pw-frame {
+  height: 100dvh;
+  min-height: 0;
+}
+/* the sidebar fills the column (the widgets let it end with its content) and scrolls itself when taller */
+.rwx-shell .pw-sidebar {
+  align-self: stretch;
+  max-height: none;
+}
+.rwx-shell .pw-main {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 /* Tailwind's preflight leaves buttons with the default cursor: show the pointer on whatever acts */
@@ -58,6 +94,7 @@ summary {
 main {
   scrollbar-gutter: stable;
 }
-html[data-scroll-locked] main {
+html[data-scroll-locked] main,
+html[data-scroll-locked] .rwx-shell .pw-main {
   overflow: hidden;
 }

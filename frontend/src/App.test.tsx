@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
-import { json } from './test/fixtures'
+import { LOGOUT_URL, json, logoutResponse, stubLocationAssign } from './test/fixtures'
 import { authSignal, createApiClient } from './api/client'
 import { LoginPage } from './features/identity/LoginPage'
 import { t, type Locale } from './i18n'
@@ -19,7 +19,7 @@ function server(
     const path = new URL(req.url).pathname
     if (path === '/api/v1/me') return Promise.resolve(req.method === 'GET' ? me() : json({}))
     if (path === '/api/v1/settings') return Promise.resolve(req.method === 'GET' ? settings() : json(SETTINGS))
-    if (path === '/api/v1/auth/logout') return Promise.resolve(new Response(null, { status: 204 }))
+    if (path === '/api/v1/auth/logout') return Promise.resolve(logoutResponse())
     return Promise.resolve(json({ code: 'not_found' }, 404))
   }
 }
@@ -45,6 +45,8 @@ function renderApp(status: number) {
   )
 }
 
+afterEach(() => vi.unstubAllGlobals())
+
 beforeEach(() => {
   authSignal.reset()
   localStorage.clear()
@@ -56,7 +58,7 @@ describe('auth gate', () => {
   it('401 shows the signed-out panel: one link, no buttons, no navigation', async () => {
     renderApp(401)
     const link = await screen.findByRole('link', { name: t('en', 'login.signIn') })
-    expect(link.getAttribute('href')).toBe('/oauth2/authorization/github')
+    expect(link.getAttribute('href')).toBe('/oauth2/authorization/idp')
     expect(screen.queryAllByRole('link')).toHaveLength(1)
     expect(screen.queryAllByRole('button')).toHaveLength(0)
     expect(screen.queryByRole('navigation')).toBeNull()
@@ -89,8 +91,8 @@ describe('auth gate', () => {
     window.history.replaceState(null, '', '/')
     renderApp(200)
     await screen.findByRole('heading', { name: 'Books', level: 1 })
-    expect(screen.getAllByRole('navigation', { name: t('en', 'nav.label') })).toHaveLength(2)
-    fireEvent.click(screen.getAllByRole('button', { name: t('en', 'nav.settings') })[0]!)
+    expect(screen.getAllByRole('navigation', { name: t('en', 'nav.label') })).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: t('en', 'nav.settings') }))
     await screen.findByRole('heading', { name: t('en', 'settings.title') })
     expect(screen.queryByRole('link', { name: t('en', 'login.signIn') })).toBeNull()
   })
@@ -203,12 +205,12 @@ describe('login errors', () => {
     window.history.replaceState(null, '', '/login?error')
     renderApp(401)
     expect((await screen.findByRole('alert')).textContent).toBe(t('en', 'login.error'))
-    expect(screen.getByRole('link').getAttribute('href')).toBe('/oauth2/authorization/github')
+    expect(screen.getByRole('link').getAttribute('href')).toBe('/oauth2/authorization/idp')
   })
 })
 
 describe('settings screen', () => {
-  it('shows the login name, sign out posts with CSRF then shows login', async () => {
+  it('phone: sign out in Settings posts with CSRF, then shows login', async () => {
     const calls: Request[] = []
     const api = createApiClient({
       baseUrl: 'http://localhost',
@@ -224,9 +226,12 @@ describe('settings screen', () => {
         <App api={api} />
       </QueryClientProvider>,
     )
-    await screen.findByText('octo')
-    fireEvent.click(screen.getByRole('button', { name: t('en', 'settings.signOut') }))
-    await screen.findByRole('link', { name: t('en', 'login.signIn') })
+    const signOut = await screen.findByRole('button', { name: t('en', 'settings.signOut') })
+    const assign = stubLocationAssign()
+    fireEvent.click(signOut)
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(LOGOUT_URL))
+    // no signed-out flash before the browser leaves for the identity provider
+    expect(screen.queryByRole('link', { name: t('en', 'login.signIn') })).toBeNull()
     const out = calls.find((c) => c.url.endsWith('/auth/logout'))!
     expect(out.method).toBe('POST')
     expect(out.headers.get('X-XSRF-TOKEN')).toBe('tok')

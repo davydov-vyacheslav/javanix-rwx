@@ -29,4 +29,4 @@ self.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') void self.skipWaiting()
 })
 
-// Phase 9 adds the `push` and `notificationclick` listeners below this line; Phase 10 adds data routes.
+// Phase 10 adds the `push` and `notificationclick` listeners below this line; Phase 11 adds data routes.
