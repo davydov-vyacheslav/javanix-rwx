@@ -30,16 +30,6 @@ spring:
   mvc:
     problemdetails:
       enabled: true
-  security:
-    oauth2:
-      client:
-        registration:
-          github:
-            # an empty id or secret fails startup; GitHub's endpoints come from Spring's built-in github provider
-            client-id: ${RWX_GITHUB_CLIENT_ID:}
-            client-secret: ${RWX_GITHUB_CLIENT_SECRET:}
-            scope: read:user
-            redirect-uri: "{baseUrl}/api/v1/auth/github/callback"
   session:
     # tables come from V001
     jdbc:
@@ -60,8 +50,17 @@ spring:
         redirects: dont-follow
 
 rwx:
+  # Every new account gets a small demo dataset (books, movies and series, subscriptions, licenses) in its sign-up
+  # transaction. false: accounts start empty (the tests do).
+  demo-data:
+    enabled: true
+  # rwx.auth.idp.{issuer,internal-url,client-id,client-secret} are set by the operator (RWX_AUTH_IDP_*, the secret
+  # also as a configtree file); a blank one fails startup
+  portal:
+    # public URL of the portal apps.json for the app switcher (RWX_PORTAL_APPS_URL); empty = no switcher
+    apps-url: ${RWX_PORTAL_APPS_URL:}
   db:
-    # the one schema the app, Flyway and Spring Session use; the chart sets rwx, public keeps compose and dev unchanged
+    # the one schema the app, Flyway and Spring Session use; public unless RWX_DB_SCHEMA overrides it
     schema: ${RWX_DB_SCHEMA:public}
   datasource:
     # contact for the provider User-Agent (email or URL); an empty value fails startup

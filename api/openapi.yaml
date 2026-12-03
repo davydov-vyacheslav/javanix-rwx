@@ -7,7 +7,7 @@ info:
     Server interfaces are generated (openapi-generator); TS client types are generated (openapi-typescript).
     OpenAPI-first: never hand-duplicate API contracts.
 
-    Authentication: GitHub OAuth only. A successful login sets the opaque session cookie `SESSION` (see the cookieAuth scheme); every endpoint except the GitHub login redirects (the browser starts at Spring's `/oauth2/authorization/github`, which is not part of this contract, and returns on `/auth/github/callback`) and the actuator probes needs it, otherwise the response is 401. CSRF: every mutating request (POST, PUT, PATCH, DELETE) must carry the header `X-XSRF-TOKEN` with the value of the readable `XSRF-TOKEN` cookie (double-submit); a missing or wrong token is 403 with code `csrf` and nothing changes. GET requests need no token. The API is same-origin, so there is no CORS.
+    Authentication: OIDC through the portal identity provider only. A successful login sets the opaque session cookie `SESSION` (see the cookieAuth scheme); every endpoint except the login redirects (the browser starts at Spring's `/oauth2/authorization/idp`, which is not part of this contract, and returns on `/auth/oidc/callback`) and the actuator probes needs it, otherwise the response is 401. CSRF: every mutating request (POST, PUT, PATCH, DELETE) must carry the header `X-XSRF-TOKEN` with the value of the readable `XSRF-TOKEN` cookie (double-submit); a missing or wrong token is 403 with code `csrf` and nothing changes. GET requests need no token. The API is same-origin, so there is no CORS.
 
 servers:
   - url: /
@@ -15,7 +15,7 @@ servers:
 
 tags:
   - name: auth
-    description: Authentication (GitHub OAuth)
+    description: Authentication (OIDC through the portal identity provider)
   - name: settings
     description: User account and preferences
   - name: data-sources
@@ -32,6 +32,8 @@ tags:
     description: Keyword search over the data sources (Open Library for books, TMDb for movies and TV), with canonical source URLs
   - name: me
     description: Current user
+  - name: portal
+    description: Runtime configuration for the portal shell (one image serves every environment)
 
 paths:
   # ===== BOOKS =====
@@ -706,14 +708,14 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
-  /api/v1/auth/github/callback:
+  /api/v1/auth/oidc/callback:
     get:
       tags: [auth]
-      operationId: githubLoginCallback
-      summary: GitHub login callback
+      operationId: oidcLoginCallback
+      summary: OIDC login callback
       description: |
-        Registered as the OAuth App callback URL (local dev: `http://localhost:8080/api/v1/auth/github/callback`). Browser navigation (the login starts at `/oauth2/authorization/github`, served by Spring Security and outside this contract). Validates `state`, exchanges the code server-side with the client secret, finds or creates the user (open sign-up), starts the session and sets the `SESSION` cookie. The GitHub access token is discarded.
-        Success: 302 to `/`. Any failure (user cancelled, account disabled, bad or missing `state`, GitHub error) is one generic 302 to `/login?error` with no reason; no session is started.
+        Registered as the redirect URI of the RWX client at the identity provider (local dev: `http://localhost:8080/api/v1/auth/oidc/callback`). Browser navigation (the login starts at `/oauth2/authorization/idp`, served by Spring Security and outside this contract). Validates `state`, exchanges the code server-side with the client secret and PKCE, validates the ID token (signature, issuer, audience, expiry, nonce), finds or creates the user by the `sub` claim (open sign-up), starts the session and sets the `SESSION` cookie. The access token is discarded.
+        Success: 302 to `/`. Any failure (user cancelled, account disabled, bad or missing `state` or `nonce`, invalid ID token, missing required claim, identity provider error) is one generic 302 to `/login?error` with no reason; no session is started.
       security: []
       parameters:
         - name: code
@@ -729,7 +731,7 @@ paths:
         - name: error
           in: query
           required: false
-          description: Set by GitHub when the user denies access
+          description: Set by the identity provider when the user denies access
           schema:
             type: string
       responses:
@@ -750,12 +752,33 @@ paths:
       tags: [auth]
       operationId: logout
       summary: Logout and clear session
-      description: Invalidates the session server-side, expires the `SESSION` cookie and returns 204. Idempotent, so without a valid session it also returns 204 (the client can always call it to reach a clean state). Needs the CSRF header when a session exists.
+      description: Invalidates the session server-side, expires the `SESSION` cookie and returns the URL the browser must navigate to next, the identity provider's end-session URL (with the ID token hint and the post-logout return to `/`), or `/` when the session had no ID token. Idempotent, so without a valid session it also returns 200 with `/` (the client can always call it to reach a clean state). Needs the CSRF header when a session exists.
       responses:
-        '204':
+        '200':
           description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogoutResult'
         '403':
           $ref: '#/components/responses/Forbidden'
+
+  # ===== PORTAL =====
+  /api/v1/portal:
+    get:
+      tags: [portal]
+      operationId: getPortal
+      summary: Get the portal runtime configuration
+      description: The public URL of the portal's `apps.json` for the app switcher, from the deployment setting `rwx.portal.apps-url`. `appsUrl` is null when the deployment has no switcher.
+      responses:
+        '200':
+          description: Portal configuration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Portal'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   # ===== ME =====
   /api/v1/me:
@@ -1643,6 +1666,23 @@ components:
           $ref: '#/components/schemas/UiLocale'
 
     # ===== ME =====
+    LogoutResult:
+      type: object
+      required: [redirectUrl]
+      properties:
+        redirectUrl:
+          type: string
+          format: uri-reference
+          description: Where the client navigates the browser to finish signing out
+    Portal:
+      type: object
+      required: [appsUrl]
+      properties:
+        appsUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: Public URL of the portal `apps.json`; null when there is no app switcher
     Me:
       type: object
       required: [id, displayName]
@@ -1652,7 +1692,7 @@ components:
           format: uuid
         displayName:
           type: string
-          description: From the credential metadata (GitHub name, falling back to the login)
+          description: IdP `name` claim, falling back to `preferred_username`
         avatarUrl:
           type: string
           format: uri
@@ -2015,7 +2055,7 @@ components:
       in: cookie
       name: SESSION
       description: |
-        Opaque server-side session id (Spring Session JDBC, HttpOnly, SameSite=Lax, Secure except on localhost), set by the GitHub login callback; 30-day rolling idle timeout.
+        Opaque server-side session id (Spring Session JDBC, HttpOnly, SameSite=Lax, Secure except on localhost), set by the OIDC login callback; 30-day rolling idle timeout.
         Mutating requests also need the CSRF header X-XSRF-TOKEN (double-submit with the readable XSRF-TOKEN cookie); a missing or wrong token is 403 `csrf`.
 
 security:

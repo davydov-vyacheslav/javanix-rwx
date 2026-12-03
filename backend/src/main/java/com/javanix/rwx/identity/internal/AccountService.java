@@ -39,14 +39,14 @@ public class AccountService {
      * Known credential: refresh its metadata and return the user. Unknown: create user and credential
      * in one transaction. Concurrent first logins of one identity race on the unique (type, external_id); the loser's
      * transaction is rolled back and the retry (a fresh transaction, the retry advice wraps the transactional one)
-     * finds the winner's credential. {@code locale} (en, ru or uk, see {@link com.javanix.rwx.identity.internal.github.GithubOAuth2UserService}) only matters for a new
+     * finds the winner's credential. {@code locale} (en, ru or uk, see {@link com.javanix.rwx.identity.internal.oidc.IdpUserService}) only matters for a new
      * user: it fixes the account's locale.
      */
     @Retryable(includes = DataIntegrityViolationException.class, maxRetries = 3, delay = 20, jitter = 20)
     @Transactional
     public UUID loginOrCreate(ExternalProfile profile, String locale) {
         var now = clock.instant();
-        var existing = credentials.findByTypeAndExternalId(profile.provider(), profile.externalId());
+        var existing = credentials.findByTypeAndExternalId(CredentialEntity.TYPE, profile.externalId());
         if (existing.isPresent()) {
             var credential = existing.get();
             var user = users.findById(credential.getUserId()).orElseThrow();

@@ -1,8 +1,10 @@
 package com.javanix.rwx.identity.security;
 
 import com.javanix.rwx.api.AuthApi;
+import com.javanix.rwx.api.model.LogoutResult;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.time.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -10,42 +12,48 @@ import org.springframework.boot.actuate.autoconfigure.web.server.ConditionalOnMa
 import org.springframework.boot.actuate.autoconfigure.web.server.ManagementPortType;
 import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
-import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
+import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
+import org.springframework.security.oauth2.client.oidc.web.logout.OidcClientInitiatedLogoutSuccessHandler;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
-import org.springframework.security.oauth2.core.user.OAuth2User;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
+import org.springframework.security.web.authentication.logout.LogoutSuccessHandler;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.DefaultRedirectStrategy;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.session.web.http.CookieSerializer;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.session.web.http.DefaultCookieSerializer;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.savedrequest.NullRequestCache;
 
 @Configuration(proxyBeanMethods = false)
+@EnableConfigurationProperties({IdpProperties.class, PortalProperties.class})
 class SecurityConfig {
 
     private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
 
     // Image hosts: cover redirects go covers.openlibrary.org -> archive.org -> ia*.us.archive.org, and CSP checks every
     // hop (a wildcard host does not match the bare domain). A new image host is added here and to COVER_HOSTS in the SW.
-    private static final String CONTENT_SECURITY_POLICY = "img-src 'self' data: https://covers.openlibrary.org "
-            + "https://archive.org https://*.archive.org https://image.tmdb.org https://avatars.githubusercontent.com; "
-            + "object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
+    private static final String IMAGE_SOURCES = "img-src 'self' data: https://covers.openlibrary.org "
+            + "https://archive.org https://*.archive.org https://image.tmdb.org https://avatars.githubusercontent.com";
+    private static final String OTHER_DIRECTIVES = "; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
 
     // Explicit rather than server.servlet.session.cookie.*: Boot applies those only through an embedded web
     // server, so the SESSION cookie in the MockMvc tests lost HttpOnly (tried, SecurityFoundationTests failed).
@@ -62,6 +70,36 @@ class SecurityConfig {
         return serializer;
     }
 
+    // The switcher icons are served next to apps.json, so their origin is an image source too.
+    static String contentSecurityPolicy(PortalProperties portal) {
+        var apps = portal.appsUrl();
+        var portalOrigin = apps == null ? "" : " " + apps.getScheme() + "://" + apps.getAuthority();
+        return IMAGE_SOURCES + portalOrigin + OTHER_DIRECTIVES;
+    }
+
+    @Bean
+    ClientRegistrationRepository clientRegistrations(IdpProperties idp) {
+        return new InMemoryClientRegistrationRepository(idp.registration());
+    }
+
+    // The platform handler builds the end-session URL (hint, post-logout return) and falls back to "/" without an OIDC
+    // login; only the response differs, since a 302 would be followed cross-origin by the SPA's fetch.
+    @Bean
+    LogoutSuccessHandler logoutSuccessHandler(ClientRegistrationRepository registrations, JsonMapper json) {
+        var handler = new OidcClientInitiatedLogoutSuccessHandler(registrations) {
+            @Override
+            public void onLogoutSuccess(HttpServletRequest request, HttpServletResponse response,
+                    Authentication authentication) throws IOException {
+                response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+                json.writeValue(response.getOutputStream(),
+                        new LogoutResult(determineTargetUrl(request, response, authentication)));
+            }
+        };
+        handler.setPostLogoutRedirectUri("{baseUrl}/");
+        return handler;
+    }
+
     // On a separate management port the actuator is open there (the port is never routed to the internet) and
     // EndpointRequest matches nothing on the app port, where /actuator/** is then plain not-found.
     @Bean
@@ -76,7 +114,8 @@ class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ProblemSecurityHandlers problems,
-            OAuth2UserService<OAuth2UserRequest, OAuth2User> userService, AuthenticationSuccessHandler loginSuccess) throws Exception {
+            OAuth2UserService<OidcUserRequest, OidcUser> userService, AuthenticationSuccessHandler loginSuccess,
+            LogoutSuccessHandler logoutSuccess, PortalProperties portal) throws Exception {
         // The SPA sends the raw cookie value, so no BREACH masking; a null attribute name makes the
         // token eager, otherwise the XSRF-TOKEN cookie would not be issued on a plain GET.
         var csrfHandler = new CsrfTokenRequestAttributeHandler();
@@ -95,7 +134,7 @@ class SecurityConfig {
                                 && "/api/v1/auth/logout".equals(request.getRequestURI())
                                 && hasNoClientSession(request)))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/oauth2/authorization/**", "/api/v1/auth/github/**").permitAll()
+                        .requestMatchers("/oauth2/authorization/**", "/api/v1/auth/oidc/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").permitAll()
                         // the actuator matchers match only on the app port when no separate management port is set
                         .requestMatchers(EndpointRequest.to("health")).permitAll()
@@ -112,13 +151,13 @@ class SecurityConfig {
                         .loginPage("/login")
                         .authorizationEndpoint(ae -> ae
                                 .authorizationRequestRepository(new ShortLivedAuthorizationRequestRepository()))
-                        .redirectionEndpoint(re -> re.baseUri(AuthApi.PATH_GITHUB_LOGIN_CALLBACK))
-                        .userInfoEndpoint(ui -> ui.userService(userService))
+                        .redirectionEndpoint(re -> re.baseUri(AuthApi.PATH_OIDC_LOGIN_CALLBACK))
+                        .userInfoEndpoint(ui -> ui.oidcUserService(userService))
                         // the access token is discarded after login: nothing may land in the session store
                         .authorizedClientRepository(new DiscardingAuthorizedClientRepository())
                         .successHandler(loginSuccess)
                         .failureHandler(loginFailure()))
-                .headers(h -> h.contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY)))
+                .headers(h -> h.contentSecurityPolicy(csp -> csp.policyDirectives(contentSecurityPolicy(portal))))
                 .requestCache(rc -> rc.requestCache(new NullRequestCache()))
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
@@ -126,7 +165,7 @@ class SecurityConfig {
                         .logoutUrl("/api/v1/auth/logout")
                         .invalidateHttpSession(true)
                         .deleteCookies("SESSION")
-                        .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
+                        .logoutSuccessHandler(logoutSuccess))
                 .cors(Customizer.withDefaults());
         return http.build();
     }

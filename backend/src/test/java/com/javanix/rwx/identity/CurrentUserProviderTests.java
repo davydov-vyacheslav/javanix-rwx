@@ -72,6 +72,6 @@ class CurrentUserProviderTests {
 
     private static void signIn(UUID id) {
         SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
-                new UserPrincipal(id), null, List.of(new SimpleGrantedAuthority("ROLE_USER"))));
+                new UserPrincipal(id, null), null, List.of(new SimpleGrantedAuthority("ROLE_USER"))));
     }
 }

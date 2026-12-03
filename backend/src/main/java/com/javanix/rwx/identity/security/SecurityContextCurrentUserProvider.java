@@ -21,7 +21,7 @@ class SecurityContextCurrentUserProvider implements CurrentUserProvider {
     @Override
     public CurrentUser current() {
         var auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated() || !(auth.getPrincipal() instanceof UserPrincipal(UUID id))) {
+        if (auth == null || !auth.isAuthenticated() || !(auth.getPrincipal() instanceof UserPrincipal(UUID id, var idToken))) {
             throw new NotAuthenticatedException();
         }
         // One PK lookup per call: a missing row means the user was deleted while the session lived on, and disabling

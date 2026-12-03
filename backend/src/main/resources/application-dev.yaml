@@ -1,4 +1,4 @@
-# Local compose database only; production gets everything from SPRING_DATASOURCE_* env.
+# Local development against the portal database (portal repo infrastructure/local/db-forward.sh rwx); production gets everything from SPRING_DATASOURCE_* env.
 spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/rwx

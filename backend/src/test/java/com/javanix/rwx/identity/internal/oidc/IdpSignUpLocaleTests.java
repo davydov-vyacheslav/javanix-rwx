@@ -1,4 +1,4 @@
-package com.javanix.rwx.identity.internal.github;
+package com.javanix.rwx.identity.internal.oidc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -13,7 +13,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
  * A lone {@code q=0} entry is dropped by Tomcat itself before the resolver sees it (the mock request does not), so it
  * is not pinned here.
  */
-class GithubSignUpLocaleTests {
+class IdpSignUpLocaleTests {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
@@ -33,7 +33,7 @@ class GithubSignUpLocaleTests {
         var request = new MockHttpServletRequest();
         request.addHeader("Accept-Language", header);
 
-        assertThat(GithubOAuth2UserService.signUpLocale(request)).isEqualTo(expected);
+        assertThat(IdpUserService.signUpLocale(request)).isEqualTo(expected);
     }
 
     @Test
@@ -41,7 +41,7 @@ class GithubSignUpLocaleTests {
         var previous = Locale.getDefault();
         Locale.setDefault(Locale.of("uk"));
         try {
-            assertThat(GithubOAuth2UserService.signUpLocale(new MockHttpServletRequest())).isEqualTo("en");
+            assertThat(IdpUserService.signUpLocale(new MockHttpServletRequest())).isEqualTo("en");
         } finally {
             Locale.setDefault(previous);
         }
@@ -52,6 +52,6 @@ class GithubSignUpLocaleTests {
         var request = new MockHttpServletRequest();
         request.addHeader("Accept-Language", ";;q=,,,-");
 
-        assertThat(GithubOAuth2UserService.signUpLocale(request)).isEqualTo("en");
+        assertThat(IdpUserService.signUpLocale(request)).isEqualTo("en");
     }
 }

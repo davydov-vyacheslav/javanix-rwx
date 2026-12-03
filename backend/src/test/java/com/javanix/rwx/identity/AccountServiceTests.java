@@ -7,6 +7,7 @@ import com.javanix.rwx.identity.internal.AccountService;
 import com.javanix.rwx.identity.internal.ExternalProfile;
 import com.javanix.rwx.identity.internal.exception.AccountDisabledException;
 import com.javanix.rwx.identity.internal.persistence.CredentialRepository;
+import com.javanix.rwx.testkit.FailingSeeder;
 import com.javanix.rwx.testkit.IntegrationTest;
 import com.javanix.rwx.testkit.TestUsers;
 import java.time.Instant;
@@ -16,6 +17,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 @IntegrationTest
@@ -26,6 +28,7 @@ class AccountServiceTests {
     @Autowired AccountService accounts;
     @Autowired CredentialRepository credentials;
     @Autowired TestUsers users;
+    @Autowired FailingSeeder failingSeeder;
     @Autowired JdbcClient jdbc;
 
     @Test
@@ -34,7 +37,7 @@ class AccountServiceTests {
         var userId = login(profile(ext, "alice", "Alice", "http://a/1.png"));
 
         assertThat(credentials.findByUserId(userId)).singleElement()
-                .satisfies(c -> assertThat(c.getType() + "|" + c.getExternalId()).isEqualTo("github|" + ext));
+                .satisfies(c -> assertThat(c.getType() + "|" + c.getExternalId()).isEqualTo("oidc|" + ext));
     }
 
     @Test
@@ -46,6 +49,20 @@ class AccountServiceTests {
                 .containsExactly("book/open_library", "movie/tmdb");
         assertThat(jdbc.sql("select count(*) from user_source_keys where user_id = ?").param(userId)
                 .query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    void aSeederFailureRollsTheAccountBackAndIsRetriedBeforeSignUpFails() {
+        // a seeder constraint violation is a DataIntegrityViolationException too, so the sign-up retry (meant for the
+        // first-login race) repeats the whole transaction: 1 call + 3 retries, then the sign-up fails with nothing stored
+        var ext = newExternalId();
+        failingSeeder.reset();
+
+        assertThatThrownBy(() -> accounts.loginOrCreate(profile(ext, "mallory", null, null), FailingSeeder.LOCALE))
+                .isInstanceOf(DataIntegrityViolationException.class);
+
+        assertThat(failingSeeder.calls()).isEqualTo(4);
+        assertThat(credentials.findByTypeAndExternalId("oidc", ext)).isEmpty();
     }
 
     @Test
@@ -73,7 +90,7 @@ class AccountServiceTests {
     }
 
     @Test
-    void concurrentFirstLoginsOfOneGithubIdCreateOneUser() {
+    void concurrentFirstLoginsOfOneIdpSubCreateOneUser() {
         var ext = newExternalId();
         var pool = Executors.newFixedThreadPool(8);
         try {
@@ -88,7 +105,7 @@ class AccountServiceTests {
                     }).toList();
 
             assertThat(ids).containsOnly(ids.getFirst());
-            assertThat(credentials.findByTypeAndExternalId("github", ext)).isPresent();
+            assertThat(credentials.findByTypeAndExternalId("oidc", ext)).isPresent();
         } finally {
             pool.shutdownNow();
         }
@@ -105,7 +122,7 @@ class AccountServiceTests {
     }
 
     @Test
-    void displayNameIsTheGithubNameElseTheLogin() {
+    void displayNameIsTheIdpNameElseTheLogin() {
         var named = login(profile(newExternalId(), "octo", "Octo Cat", null));
         var unnamed = login(profile(newExternalId(), "ghost", null, null));
 
@@ -135,7 +152,7 @@ class AccountServiceTests {
     }
 
     private static ExternalProfile profile(String ext, String login, String name, String avatar) {
-        return new ExternalProfile("github", ext, login, name, avatar);
+        return new ExternalProfile(ext, login, name, avatar);
     }
 
     private Instant lastUsed(UUID userId) {

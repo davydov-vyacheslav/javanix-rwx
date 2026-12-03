@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.event.RecordApplicationEvents;
 
 /**
- * Full-stack test on real Postgres, GitHub stub and MockMvc. Every class using it shares one cached Spring
+ * Full-stack test on real Postgres, OIDC stub and MockMvc. Every class using it shares one cached Spring
  * context, so do not add per-class configuration (properties, extra beans) to it.
  *
  * <p>Testkit, reused by every module: inject {@link Api} and {@link TestUsers}.

@@ -9,10 +9,10 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @TestConfiguration(proxyBeanMethods = false)
 public class TestPostgres {
 
-    // keep in sync with deploy/docker/docker-compose.yml
+    // same major version as the portal CNPG cluster (local and prod): charts/postgres imageName in the portal repo
     @Bean
     @ServiceConnection
     PostgreSQLContainer postgres() {
-        return new PostgreSQLContainer("postgres:18-alpine");
+        return new PostgreSQLContainer("postgres:17-alpine");
     }
 }

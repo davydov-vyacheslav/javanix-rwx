@@ -1,4 +1,4 @@
-package com.javanix.rwx.identity.internal.github;
+package com.javanix.rwx.identity.internal.oidc;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

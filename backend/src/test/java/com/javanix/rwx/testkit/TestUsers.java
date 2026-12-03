@@ -24,7 +24,7 @@ import org.springframework.session.Session;
 import org.springframework.session.SessionRepository;
 
 /**
- * Test-only user factory (production cannot log in without GitHub). Writes the user, a github credential,
+ * Test-only user factory (production cannot log in without the IdP). Writes the user, an oidc credential,
  * the sign-up defaults (settings, data sources) and a real JDBC session, so requests pass the same filter chain as a browser's.
  */
 public class TestUsers {
@@ -71,7 +71,7 @@ public class TestUsers {
         var now = Instant.now();
         users.save(new UserEntity(id, now));
         credentials.save(new CredentialEntity(UUID.randomUUID(), id,
-                new ExternalProfile("github", id.toString(), "gh-" + id, "Name " + id, null), now));
+                new ExternalProfile(id.toString(), "gh-" + id, "Name " + id, null), now));
         return sessionFor(id);
     }
 
@@ -83,7 +83,7 @@ public class TestUsers {
     /** Another session (device) for an existing user. */
     public TestUser sessionFor(UUID userId) {
         var context = new SecurityContextImpl(UsernamePasswordAuthenticationToken.authenticated(
-                new UserPrincipal(userId), null, List.of(new SimpleGrantedAuthority("ROLE_USER"))));
+                new UserPrincipal(userId, null), null, List.of(new SimpleGrantedAuthority("ROLE_USER"))));
         return new TestUser(userId, save(sessions, context));
     }
 
@@ -105,7 +105,7 @@ public class TestUsers {
     public void backdateLastUsed(UUID userId) {
         var yesterday = Instant.now().minus(1, ChronoUnit.DAYS);
         for (var c : credentials.findByUserId(userId)) {
-            c.refresh(new ExternalProfile(c.getType(), c.getExternalId(), c.login(), c.name(), c.avatarUrl()), yesterday);
+            c.refresh(new ExternalProfile(c.getExternalId(), c.login(), c.name(), c.avatarUrl()), yesterday);
             credentials.save(c);
         }
     }

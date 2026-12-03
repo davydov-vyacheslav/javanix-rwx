@@ -16,6 +16,9 @@ import org.hibernate.type.SqlTypes;
 @Table(name = "credentials")
 public class CredentialEntity {
 
+    /** The only credential type (schema CHECK): the IdP {@code sub}. */
+    public static final String TYPE = "oidc";
+
     @Id
     private UUID id;
 
@@ -48,7 +51,7 @@ public class CredentialEntity {
     public CredentialEntity(UUID id, UUID userId, ExternalProfile profile, Instant now) {
         this.id = id;
         this.userId = userId;
-        this.type = profile.provider();
+        this.type = TYPE;
         this.externalId = profile.externalId();
         this.data = metadata(profile);
         this.createdAt = now;

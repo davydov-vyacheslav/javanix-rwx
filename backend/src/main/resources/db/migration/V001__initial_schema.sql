@@ -14,7 +14,7 @@ CREATE TABLE users (
 );
 
 -- ============================================================================
--- credentials: Login credentials (GitHub)
+-- credentials: Login credentials (OIDC)
 -- ============================================================================
 CREATE TABLE credentials (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -25,7 +25,7 @@ CREATE TABLE credentials (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   last_used_at timestamptz,
-  CONSTRAINT valid_type CHECK (type IN ('github')),
+  CONSTRAINT valid_type CHECK (type IN ('oidc')),
   CONSTRAINT unique_credential UNIQUE (type, external_id)
 );
 
@@ -244,10 +244,10 @@ CREATE TABLE SPRING_SESSION_ATTRIBUTES (
 COMMENT ON TABLE users IS 'User account identity. Created on first successful credential authentication. Display name and avatar from credentials/session only.';
 COMMENT ON COLUMN users.disabled_at IS 'Soft-disable timestamp. If set, user cannot log in. For future audit.';
 
-COMMENT ON TABLE credentials IS 'Login credentials. Supports GitHub OAuth; one row per credential, so other types can be added by relaxing the CHECK. Contains identity data: display_name, avatar_url (not stored in users table).';
-COMMENT ON COLUMN credentials.type IS 'Credential type. CHECK: github.';
-COMMENT ON COLUMN credentials.external_id IS 'External identifier: GitHub numeric ID. Unique per type.';
-COMMENT ON COLUMN credentials.data IS 'Credential metadata (JSONB). GitHub: login, avatar_url, name. Never encrypted (identity data).';
+COMMENT ON TABLE credentials IS 'Login credentials. Supports OIDC through the portal IdP; one row per credential, so other types can be added by relaxing the CHECK. Contains identity data: login, name, avatar_url (not stored in users table).';
+COMMENT ON COLUMN credentials.type IS 'Credential type. CHECK: oidc.';
+COMMENT ON COLUMN credentials.external_id IS 'External identifier: the IdP `sub` claim. Unique per type.';
+COMMENT ON COLUMN credentials.data IS 'Credential metadata (JSONB). OIDC: login (preferred_username), name, avatar_url (picture). Never encrypted (identity data).';
 COMMENT ON COLUMN credentials.last_used_at IS 'Timestamp of last successful authentication with this credential.';
 
 COMMENT ON TABLE user_settings IS 'Per-user preferences: locale, timezone. Exactly one row per user, created at sign-up (timezone UTC, locale from the client) by the settings module listener on UserCreatedEvent (same transaction as the user).';
