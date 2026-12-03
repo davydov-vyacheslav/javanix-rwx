@@ -37,7 +37,7 @@ function stubWide(wide: boolean) {
   isWide = wide
   vi.stubGlobal('matchMedia', (q: string) => ({
     get matches() {
-      return isWide && q.includes('min-width: 768px')
+      return isWide && (q.includes('min-width: 768px') || q.includes('80rem'))
     },
     media: q,
     addEventListener: (_: string, l: () => void) => mediaListeners.add(l),
@@ -365,6 +365,17 @@ describe('AppShell on a wide screen', () => {
     expect(screen.getByRole('main')).not.toBe(phone)
     expect(screen.getByRole('main').scrollTop).toBe(70)
     expect(leaf('Books').getAttribute('aria-current')).toBe('page')
+  })
+
+  it('starts expanded wide, keeps the choice per device and uses it at every width', async () => {
+    mount()
+    const toggle = () => screen.findByRole('button', { name: /navigation/i })
+    expect((await toggle()).getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(await toggle())
+    expect(localStorage.getItem('rwx.sidebar')).toBe('rail')
+    expect((await toggle()).getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(await toggle())
+    expect(localStorage.getItem('rwx.sidebar')).toBe('expanded')
   })
 })
 

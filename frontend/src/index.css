@@ -43,6 +43,14 @@ body,
   width: var(--sidebar-w);
   padding-left: calc(0.5rem + env(safe-area-inset-left));
 }
+/* The collapsed rail: this unlayered rule would otherwise beat the widgets' layered `.pw-sidebar--rail` and keep the
+   expanded width. The toast centring (--sidebar-w) follows the rail as well. */
+:root:has(.pw-sidebar--rail) {
+  --sidebar-w: calc(var(--pw-sidebar-rail-w, 3rem) + env(safe-area-inset-left));
+}
+.pw-sidebar.pw-sidebar--rail {
+  padding-inline: env(safe-area-inset-left) 0;
+}
 
 /* Wide shell: the widgets scroll the page by default; RWX keeps one viewport-high frame whose main is the scroller. */
 .rwx-shell {

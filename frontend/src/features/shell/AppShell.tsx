@@ -21,6 +21,7 @@ import { Toast } from '../../components/Toast'
 import { useWide } from '../../components/useWide'
 import { useLogout } from '../identity/useMe'
 import { useAppsUrl } from './usePortal'
+import { useSidebarCollapsed } from './useSidebarCollapsed'
 import { useServiceWorkerUpdate } from '../../pwa/useServiceWorkerUpdate'
 import { SettingsScreen } from '../settings/SettingsScreen'
 
@@ -228,6 +229,7 @@ export function AppShell({ me, api, locale }: { me: Me; api?: ApiClient; locale:
   const [tab, select] = useTab(me.id, segment)
   useReminderRoute(segment, setSegment)
   const wide = useWide()
+  const [collapsed, setCollapsed] = useSidebarCollapsed()
   const appsUrl = useAppsUrl(wide, api)
   useSkipLink(wide)
   const logout = useLogout(api)
@@ -344,6 +346,9 @@ export function AppShell({ me, api, locale }: { me: Me; api?: ApiClient; locale:
           if (item.id === 'subscriptions' || item.id === 'licenses') openSegment(item.id)
           else onTab(item.id as Tab)
         }}
+        sidebarCollapsible
+        sidebarCollapsed={collapsed}
+        onSidebarCollapsedChange={setCollapsed}
         appsUrl={appsUrl}
         appsFallback={RWX_ENTRY}
         currentAppId="rwx"
