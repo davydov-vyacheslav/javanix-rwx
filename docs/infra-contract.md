@@ -10,7 +10,7 @@ Status: version 2, written 2026-12-02 for the change `portal-integration`. It re
 |---|---|---|
 | Namespace `rwx` | uses it, never creates it | creates it with the label `portal.dev/db-access=true` (with the namespace; the local `up.sh` creates it today) |
 | Deploy | chart, image and CI that publish them | installs the chart with `helm upgrade --install`, version pinned (owner by hand, CI or ansible later; the portal runs no Argo CD since 2026-12-02) |
-| Database, role, backups, restore | consumes one database | the CNPG cluster `postgres` in namespace `portal` (section 2) |
+| Database, role, backups, restore | consumes one database | the CNPG cluster `postgres` in namespace `persistence` (section 2) |
 | Identity | OIDC client, no passwords, no other login | the IdP and the client registration `rwx` (section 3) |
 | Secrets | references Secrets by name, never holds values | creates them (Sealed Secrets in production, `up.sh` locally) |
 | Ingress controller, class, TLS | an `Ingress` from values | the controller, DNS, cert-manager and the `ClusterIssuer` (open: not written yet) |
@@ -22,13 +22,13 @@ Cluster specifics (ingress class, ClusterIssuer, namespace labels) are chart val
 
 ## 2. Database
 
-The database is the portal's CNPG cluster: one database and one login role per app, not schemas. For RWX both are named `rwx`, created by the entry `{name: rwx, passwordSecret: pg-rwx}` in the `databases` list of the portal's `postgres` chart. The role owns its database. Host `postgres-rw.portal.svc.cluster.local`, port 5432, database `rwx`; these are chart values (`database.host`, `database.port`, `database.name`), not secret.
+The database is the portal's CNPG cluster: one database and one login role per app, not schemas. For RWX both are named `rwx`, created by the entry `{name: rwx, passwordSecret: pg-rwx}` in the `databases` list of the portal's `postgres` chart. The role owns its database. Host `postgres-rw.persistence.svc.cluster.local`, port 5432, database `rwx`; these are chart values (`database.host`, `database.port`, `database.name`), not secret.
 
 Schema: `public` of database `rwx`. The app property `rwx.db.schema` is not set by any deployment (its default is `public`); it exists as a supported setting and is proved on Testcontainers by `SchemaIsolationTests`. Flyway's history table, the V001 tables and the Spring Session tables all live there.
 
 | Object | Where | Keys | Used for |
 |---|---|---|---|
-| Secret `pg-rwx` | namespace `portal`, type `kubernetes.io/basic-auth` | `username`, `password` | consumed by the portal's `postgres` chart to create the role; never mounted by RWX |
+| Secret `pg-rwx` | namespace `persistence`, type `kubernetes.io/basic-auth` | `username`, `password` | consumed by the portal's `postgres` chart to create the role; never mounted by RWX |
 | Secret `rwx-db` | namespace `rwx` (value `database.existingSecret`) | `username`, `password` | mounted into the pod as files `spring.datasource.username` and `spring.datasource.password` (section 3.3) |
 
 Locally `up.sh` creates both (`ensure_db_secret rwx pg-rwx rwx rwx-db`); in production both are Sealed Secrets (open: A5).
@@ -127,7 +127,7 @@ The HTTP to HTTPS redirect is not the chart's: it is the platform's, and it is r
 
 ## 6. Pod, ports, probes and observability
 
-One pod, replicas 1 (`values.schema.json` rejects more until the data-source rate limiter DS-B16 and the Phase 10 scheduler lock exist). Image runs as uid 10001 with a read-only root filesystem, no capabilities, `RuntimeDefault` seccomp, no service account token (all from `portal-lib`). Resources are values (requests 512Mi and 250m CPU, limit 768Mi memory); the heap is 70% of the limit (`javaOpts`).
+One pod, replicas 1 (`values.schema.json` rejects more until the data-source rate limiter DS-B16 and the Phase 10 scheduler lock exist). Image runs as uid 10001 with a read-only root filesystem, no capabilities, `RuntimeDefault` seccomp, no service account token (all from `portal-lib`). Resources are values (requests 320Mi and 250m CPU, limit 448Mi memory, measured in `docs/footprint.md`); the JVM flags live in the image (heap capped at 128m, serial collector, Spring AOT), `javaOpts` is empty and, when set, replaces them all.
 
 Management port (since `portal-lib` 0.2.0, 2026-12-02): the chart sets `MANAGEMENT_SERVER_PORT=8081` (from the `extraPorts` entry named `management`, `internal: true`: a container port, no Service port) and the whole actuator moves there, open on that port and never behind the Ingress.
 
