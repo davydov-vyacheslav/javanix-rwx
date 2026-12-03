@@ -56,6 +56,8 @@ Expected: `Pushed: ghcr.io/davydov-vyacheslav/charts/rwx:<X.Y.Z>`. A packaged ch
 
 ## 4. Deploy
 
+Release first: from the portal repository `scripts/release.sh rwx <major|minor|patch>` computes the next version and pushes the tag `vX.Y.Z` (runbook `infrastructure/docs/runbooks/release.md`); CI then publishes the image `X.Y.Z`.
+
 1. Install the version. Never `edge`, never a moving tag. The kube context must be the VPS (check `kubectl config current-context`); the values file is the production one (section 2, item 4):
 
 ```sh
@@ -81,6 +83,8 @@ kubectl -n rwx logs deploy/rwx --tail=50
 ```
 
 Typical: `ImagePullBackOff` (package private or tag missing); `CrashLoopBackOff` with a blank-property message for `rwx.auth.idp.*` or `rwx.datasource.contact` (values missing); `password authentication failed` or a connection timeout (`rwx-db` differs from `pg-rwx`, or namespace `rwx` lacks `portal.dev/db-access=true`); the pod `Running` but not `Ready` (probe path or the management port, section 6 of the contract).
+
+Memory: the image caps the heap at 128m (flags in `deploy/Dockerfile`, numbers in `docs/footprint.md`) and the pod limit is 448Mi. `OOMKilled` means the container limit was hit (raise `resources.limits.memory`); a `java.lang.OutOfMemoryError` exit (the JVM exits on it, the pod restarts) means the heap cap is too low: set `javaOpts` to the whole flag string of the Dockerfile with a larger `-Xmx`, then fix the Dockerfile. Both figures are from a run without signed-in traffic.
 
 ## 5. Post-deploy checks
 

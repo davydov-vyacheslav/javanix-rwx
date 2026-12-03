@@ -17,6 +17,10 @@ auth:
     # the pod cannot reach localhost:9000
     internalUrl: http://auth-server.idp.svc.cluster.local
 
+portal:
+  # the local apps.json (infrastructure/envs/local/apps-json.yaml): the app switcher shows rwx and skills
+  appsUrl: http://apps.localhost:9000/apps.json
+
 ingress:
   host: rwx.localhost
 

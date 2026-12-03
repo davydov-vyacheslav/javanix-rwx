@@ -26,7 +26,7 @@ kubectl -n rwx logs deploy/rwx --since=1h | jq -r 'select(.["log.level"]=="ERROR
 kubectl -n rwx port-forward deploy/rwx 8081:8081 >/dev/null & sleep 2; curl -s localhost:8081/actuator/health; echo; kill %1
 ```
 
-Expected: one pod `1/1 Running` with few restarts, memory below the 768Mi limit, no `OOMKilled` in `kubectl -n rwx describe pod`, ECS lines parsing as JSON, and `{"status":"UP"}`. The version is on the Settings screen. Health is `DOWN` when the database is unreachable (check `postgres-1` in namespace `portal` and the label `portal.dev/db-access=true` on `rwx`); an IdP outage does not make the app unhealthy.
+Expected: one pod `1/1 Running` with few restarts, memory below the 448Mi limit (about 330 to 350 MiB RSS expected, see `docs/footprint.md`), no `OOMKilled` in `kubectl -n rwx describe pod`, ECS lines parsing as JSON, and `{"status":"UP"}`. The version is on the Settings screen. Health is `DOWN` when the database is unreachable (check `postgres-1` in namespace `persistence` and the label `portal.dev/db-access=true` on `rwx`); an IdP outage does not make the app unhealthy.
 
 ## 3. Metrics and info by hand
 

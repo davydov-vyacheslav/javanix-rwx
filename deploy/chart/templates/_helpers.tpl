@@ -1,4 +1,4 @@
-{{/* Container environment: the pointer to the mounted config (portal-lib) and the JVM flags (not secret). */}}
+{{/* Container environment: the pointer to the mounted config (portal-lib) and, only when javaOpts is set, the JVM flags (not secret; empty keeps the image's). */}}
 {{- define "rwx.env" -}}
 {{ include "portal-lib.springEnv" . }}
 {{- range .Values.extraPorts }}
@@ -7,8 +7,10 @@
   value: {{ .port | quote }}
 {{- end }}
 {{- end }}
+{{- if .Values.javaOpts }}
 - name: JAVA_TOOL_OPTIONS
   value: {{ .Values.javaOpts | quote }}
+{{- end }}
 {{- end }}
 
 {{/* Secrets are projected as files named after the Spring property (portal-lib.springVolumes). */}}

@@ -103,7 +103,7 @@ The switcher in the shell (wide screens only) reads a static public JSON file, `
 | URL | public, given at deploy time as `portal.appsUrl` (served to the SPA by `GET /api/v1/portal`, which is still an open question of the change); empty means no switcher |
 | fetch | `GET`, `Accept: application/json`, no cookies, so no authentication |
 | CORS | `Access-Control-Allow-Origin: *` when its origin differs from RWX |
-| entries | `rwx` and `skill`, each with `id`, `name`, `url`; `icon` optional, a square `https` image, on the same public origin as `apps.json` (the CSP `img-src` gains that origin only when `appsUrl` is set) |
+| entries | `rwx` and `skills`, each with `id`, `name`, `url`; `icon` optional, a square `https` image, on the same public origin as `apps.json` (the CSP `img-src` gains that origin only when `appsUrl` is set) |
 | cache | the service worker does not cache it; the widgets keep their own last-good copy in `localStorage` |
 
 Open (A2): the origin that hosts `apps.json` and the icons does not exist yet.

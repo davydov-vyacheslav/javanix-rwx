@@ -33,21 +33,26 @@ probes:
   liveness:
     path: /actuator/health/liveness
 
+# Measured on the k3d (docs/footprint.md, arm64, public endpoints only): soak median 319 MiB, highest 350 MiB;
+# request = median rounded up to 32Mi, limit = highest x 1.25 rounded up to 32Mi. No CPU limit. To be re-measured
+# with signed-in traffic and on amd64 after the first deploy.
 resources:
   requests:
-    memory: 512Mi
+    memory: 320Mi
     cpu: 250m
   limits:
-    memory: 768Mi
+    memory: 448Mi
 
-# heap is 70% of the container limit
-javaOpts: "-XX:MaxRAMPercentage=70"
+# Empty: the image's JAVA_TOOL_OPTIONS (the flag set, defined once in deploy/Dockerfile) stays in force.
+# When set it REPLACES that env var as a whole, so it must restate every flag: an operator escape hatch (for
+# example a production OOM) that avoids a rebuild.
+javaOpts: ""
 
 # contact for the provider User-Agent (email or URL); required, the app fails at startup without it
 datasourceContact: ""
 
 database:
-  host: postgres-rw.portal.svc.cluster.local
+  host: postgres-rw.persistence.svc.cluster.local
   port: 5432
   name: rwx
   poolSize: 5
