@@ -4,7 +4,7 @@ import { SettingsGroup } from './SettingsGroup'
 /** Where the source code lives (public repository). */
 export const SOURCE_URL = 'https://github.com/davydov-vyacheslav/javanix-rwx'
 
-/** The product version (build time, from the git tag: `deploy/ci/version.sh`) and the link to the source code. */
+/** The product version (build time, from the git tag: the portal's `scripts/ci/version.sh`) and the link to the source code. */
 export function AboutSection({ locale }: { locale: Locale }) {
   const version = import.meta.env.VITE_APP_VERSION || 'dev'
   return (

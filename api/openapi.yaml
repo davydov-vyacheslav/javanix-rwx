@@ -90,6 +90,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '409':
           $ref: '#/components/responses/DuplicateOrConflict'
         '410':
@@ -158,6 +160,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '404':
           $ref: '#/components/responses/NotFound'
         '410':
@@ -237,6 +241,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '409':
           $ref: '#/components/responses/DuplicateOrConflict'
         '410':
@@ -307,6 +313,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '404':
           $ref: '#/components/responses/NotFound'
         '410':
@@ -382,6 +390,10 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
         '410':
           $ref: '#/components/responses/Gone'
 
@@ -438,6 +450,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '404':
           $ref: '#/components/responses/NotFound'
         '410':
@@ -495,6 +509,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '404':
           $ref: '#/components/responses/NotFound'
         '410':
@@ -551,6 +567,10 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
         '410':
           $ref: '#/components/responses/Gone'
 
@@ -607,6 +627,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '404':
           $ref: '#/components/responses/NotFound'
         '410':
@@ -664,6 +686,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '404':
           $ref: '#/components/responses/NotFound'
         '410':
@@ -707,6 +731,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
 
   /api/v1/auth/oidc/callback:
     get:
@@ -769,7 +795,7 @@ paths:
       tags: [portal]
       operationId: getPortal
       summary: Get the portal runtime configuration
-      description: The public URL of the portal's `apps.json` for the app switcher, from the deployment setting `rwx.portal.apps-url`. `appsUrl` is null when the deployment has no switcher.
+      description: The public URL of the portal's `apps.json` for the app switcher, from the deployment setting `portal.apps-url`. `appsUrl` is null when the deployment has no switcher.
       responses:
         '200':
           description: Portal configuration
@@ -899,6 +925,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
@@ -1101,6 +1129,8 @@ components:
             duplicate (409 on create, see existingId),
             not_found (404, unknown id or another user's id; also a source that is not of the resource type on the /data-sources paths),
             gone (410, the id was deleted),
+            limit_reached (422 on create, the user already holds the maximum number of live items of that list; a repeat of an existing id is never refused),
+            payload_too_large (413, the request body is larger than the server accepts),
             csrf (403, missing or invalid X-XSRF-TOKEN on a mutating request),
             source_key_missing, source_key_invalid, source_key_rejected, source_not_found,
             provider_error, provider_rate_limited, provider_timeout, rate_limited.
@@ -1997,6 +2027,13 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
 
+    PayloadTooLarge:
+      description: The request body is larger than the server accepts (code payload_too_large; 1 MiB by default); nothing was read or stored
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
     Gone:
       description: The id was deleted (code gone); nothing is recreated or changed
       content:
@@ -2005,7 +2042,7 @@ components:
             $ref: '#/components/schemas/Problem'
 
     UnprocessableEntity:
-      description: Unprocessable (source_key_rejected when saving a source key; source_not_found when creating from a provider item the provider does not have)
+      description: Unprocessable (source_key_rejected when saving a source key; source_not_found when creating from a provider item the provider does not have; limit_reached when a create would pass a per-user bound, nothing is stored)
       content:
         application/problem+json:
           schema:

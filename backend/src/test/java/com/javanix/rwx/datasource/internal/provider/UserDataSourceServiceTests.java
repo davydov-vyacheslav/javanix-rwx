@@ -8,7 +8,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.javanix.rwx.api.model.ResourceType;
-import com.javanix.rwx.common.NotFoundException;
+import com.javanix.portal.web.NotFoundException;
 import com.javanix.rwx.datasource.CatalogException.RateLimited;
 import com.javanix.rwx.datasource.internal.provider.UserDataSourceService.SourceState;
 import com.javanix.rwx.datasource.internal.provider.persistence.UserSourceKeyEntity;

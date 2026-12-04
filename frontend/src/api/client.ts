@@ -1,4 +1,5 @@
-import createClient, { type Middleware } from 'openapi-fetch'
+import { CSRF_COOKIE, CSRF_HEADER, createCsrfMiddleware, readCookie } from '@davydov-vyacheslav/widgets'
+import createClient from 'openapi-fetch'
 import type { paths } from './schema'
 
 export interface ApiClientOptions {
@@ -10,16 +11,11 @@ export interface ApiClientOptions {
   onUnauthorized?: () => void
 }
 
-const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
-const CSRF_COOKIE = 'XSRF-TOKEN'
-export const CSRF_HEADER = 'X-XSRF-TOKEN'
+export { CSRF_HEADER }
 
+/** Reads the CSRF cookie (`XSRF-TOKEN`) of a cookie string, by default the page's own. */
 export function readCsrfCookie(cookie: string = document.cookie): string | undefined {
-  for (const part of cookie.split(';')) {
-    const [name, ...rest] = part.trim().split('=')
-    if (name === CSRF_COOKIE) return decodeURIComponent(rest.join('='))
-  }
-  return undefined
+  return readCookie(CSRF_COOKIE, cookie)
 }
 
 type Listener = () => void
@@ -48,24 +44,17 @@ export const authSignal = {
 }
 
 export function createApiClient(options: ApiClientOptions = {}) {
-  const csrfToken = options.csrfToken ?? (() => readCsrfCookie())
   const api = createClient<paths>({ baseUrl: options.baseUrl ?? '', fetch: options.fetch })
-  const middleware: Middleware = {
-    onRequest({ request }) {
-      if (SAFE_METHODS.has(request.method.toUpperCase())) return undefined
-      const token = csrfToken()
-      if (token) request.headers.set(CSRF_HEADER, token)
-      return request
-    },
-    onResponse({ response }) {
-      if (response.status === 401) {
+  // the CSRF header on unsafe requests and the 401 hook come from the widgets package; a 401 also raises the global signal
+  api.use(
+    createCsrfMiddleware({
+      csrfToken: options.csrfToken,
+      onUnauthorized: () => {
         options.onUnauthorized?.()
         authSignal.raise()
-      }
-      return undefined
-    },
-  }
-  api.use(middleware)
+      },
+    }),
+  )
   return api
 }
 

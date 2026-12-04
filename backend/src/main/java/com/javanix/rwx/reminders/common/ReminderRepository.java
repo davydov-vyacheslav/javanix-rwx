@@ -23,5 +23,7 @@ public interface ReminderRepository<E extends ReminderEntity, K> extends Reposit
 
     List<E> findByUserIdAndDeletedAtIsNullOrderByCreatedAtAscIdAsc(UUID userId);
 
+    long countByUserIdAndDeletedAtIsNull(UUID userId);
+
     E saveAndFlush(E entity);
 }

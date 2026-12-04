@@ -15,6 +15,8 @@ export type ApiErrorKind =
   | 'source_key_invalid' // 409 code source_key_invalid (the saved key was refused on use)
   | 'source_key_rejected' // 422 code source_key_rejected (key save refused; nothing stored)
   | 'rate_limited' // 429
+  | 'limit_reached' // 422 code limit_reached (a per-account limit of the server; nothing created)
+  | 'payload_too_large' // 413 (the request body is over the server limit; nothing stored)
   | 'provider_error' // 502
   | 'provider_rate_limited' // 503, `retryAfter` seconds when the header is present
   | 'provider_timeout' // 504 (server side)
@@ -84,7 +86,10 @@ export function errorFromResponse(status: number, body: unknown, headers?: Heade
       return new ApiError('gone', init)
     case 422:
       if (problem?.code === 'source_key_rejected') return new ApiError('source_key_rejected', init)
+      if (problem?.code === 'limit_reached') return new ApiError('limit_reached', init)
       return new ApiError('source_not_found', init)
+    case 413:
+      return new ApiError('payload_too_large', init)
     case 429:
       return new ApiError('rate_limited', init)
     case 502:

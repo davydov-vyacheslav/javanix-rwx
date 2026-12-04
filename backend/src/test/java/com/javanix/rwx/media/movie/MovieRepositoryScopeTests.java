@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 class MovieRepositoryScopeTests {
 
     private static final Set<String> METHODS = Set.of("findByIdAndUserId",
-            "findByUserIdAndDeletedAtIsNullOrderByCreatedAtAscIdAsc",
+            "findByUserIdAndDeletedAtIsNullOrderByCreatedAtAscIdAsc", "countByUserIdAndDeletedAtIsNull",
             "findByUserIdAndSourceAndTypeAndExternalIdAndDeletedAtIsNull", "findByUserIdAndDeletedAtIsNull",
             "saveAndFlush");
 

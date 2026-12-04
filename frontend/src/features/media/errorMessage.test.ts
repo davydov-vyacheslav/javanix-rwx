@@ -30,6 +30,13 @@ describe('errorFromResponse: 409 and 422 told apart by code', () => {
     expect(errorFromResponse(422, problem('source_key_rejected', 'tmdb')).kind).toBe('source_key_rejected')
     expect(errorFromResponse(422, problem('source_not_found', 'tmdb')).kind).toBe('source_not_found')
   })
+  it('422 limit_reached and 413 are their own kinds', () => {
+    expect(errorFromResponse(422, { title: 'x', status: 422, code: 'limit_reached' }).kind).toBe('limit_reached')
+    expect(errorFromResponse(413, { title: 'x', status: 413, code: 'payload_too_large' }).kind).toBe(
+      'payload_too_large',
+    )
+    expect(errorFromResponse(413, undefined).kind).toBe('payload_too_large')
+  })
   it('provider errors keep the source', () => {
     expect(errorFromResponse(504, problem('provider_timeout', 'open_library')).source).toBe('open_library')
   })
@@ -52,5 +59,16 @@ describe('errorMessage templates the source label', () => {
   it('falls back to the raw id when the label is unknown', () => {
     expect(errorMessage('en', e)).toContain('tmdb')
     expect(errorMessage('en', errorFromResponse(409, problem('source_key_invalid', 'other')), {})).toContain('other')
+  })
+})
+
+describe('errorMessage for the limits of the server', () => {
+  const limit = errorFromResponse(422, { title: 'x', status: 422, code: 'limit_reached' })
+  const big = errorFromResponse(413, { title: 'x', status: 413, code: 'payload_too_large' })
+  it.each(['en', 'ru', 'uk'] as const)('%s has its own text, not the generic one', (locale) => {
+    const generic = errorMessage(locale, new Error('boom'))
+    expect(errorMessage(locale, limit)).not.toBe(generic)
+    expect(errorMessage(locale, big)).not.toBe(generic)
+    expect(errorMessage(locale, limit)).not.toBe(errorMessage(locale, big))
   })
 })

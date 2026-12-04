@@ -17,5 +17,7 @@ public interface MediaRepository<E extends MediaEntity, K> extends Repository<E,
 
     List<E> findByUserIdAndDeletedAtIsNullOrderByCreatedAtAscIdAsc(UUID userId);
 
+    long countByUserIdAndDeletedAtIsNull(UUID userId);
+
     E saveAndFlush(E entity);
 }

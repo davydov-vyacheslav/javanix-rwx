@@ -163,6 +163,8 @@ export const ru: Messages = {
   'media.error.provider_error': 'Источник недоступен. Ничего не добавлено, попробуйте ещё раз.',
   'media.error.provider_rate_limited': 'Источник перегружен.',
   'media.error.provider_timeout': 'Источник отвечает слишком долго. Ничего не добавлено, попробуйте ещё раз.',
+  'media.error.limit_reached': 'Достигнут лимит вашего аккаунта. Ничего не добавлено.',
+  'media.error.payload_too_large': 'Запрос слишком большой. Ничего не сохранено.',
   'media.tv.line': 'Статус: {status} • сезонов: {n}',
   'media.tv.line.one': 'Статус: {status} • сезонов: {n}',
   'media.tv.status': 'Статус: {status}',

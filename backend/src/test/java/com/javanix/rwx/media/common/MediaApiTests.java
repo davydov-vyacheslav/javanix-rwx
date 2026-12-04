@@ -2,7 +2,8 @@ package com.javanix.rwx.media.common;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.javanix.rwx.testkit.Api;
+import com.javanix.portal.testkit.Api;
+import com.javanix.rwx.testkit.Items;
 import com.javanix.rwx.testkit.IntegrationTest;
 import com.javanix.rwx.testkit.TestUsers;
 import java.util.List;
@@ -20,7 +21,7 @@ class MediaApiTests {
     @Autowired JdbcClient jdbc;
 
     private Api.Res create(MediaKind kind, TestUsers.TestUser user, UUID id, String title) {
-        return api.as(user).postItem(kind.path(), id, MediaUrls.draft(title));
+        return Items.post(api.as(user), kind.path(), id, MediaUrls.draft(title));
     }
 
     @EachKind
@@ -40,7 +41,7 @@ class MediaApiTests {
         assertThat(first.<Integer>json("$.version")).isEqualTo(1);
 
         // the second body names another URL: ignored for a live id
-        var again = api.as(user).postItem(kind.path(), id, MediaUrls.draft("Other")).expect(200);
+        var again = Items.post(api.as(user), kind.path(), id, MediaUrls.draft("Other")).expect(200);
         assertThat(again.body()).isEqualTo(first.body());
     }
 
@@ -70,8 +71,8 @@ class MediaApiTests {
         var user = users.create();
         var id = UUID.randomUUID();
         var path = kind.path();
-        api.as(user).postItem(path, id, "ftp://example.com/x").expectProblem(400, "validation");
-        api.as(user).postItem(path, id, "not a url").expectProblem(400, "validation");
+        Items.post(api.as(user), path, id, "ftp://example.com/x").expectProblem(400, "validation");
+        Items.post(api.as(user), path, id, "not a url").expectProblem(400, "validation");
         api.as(user).send(HttpMethod.POST, path, "{\"id\":\"" + id + "\"}").expectProblem(400, "validation");
         api.as(user).send(HttpMethod.POST, path, "{\"id\":\"nope\",\"sourceUrl\":\"https://a.b\"}")
                 .expectProblem(400, "validation");
@@ -148,7 +149,7 @@ class MediaApiTests {
     @EachKind
     void unrecognizedUrlIsInvalidInput(MediaKind kind) {
         var user = users.create();
-        var res = api.as(user).postItem(kind.path(), UUID.randomUUID(), "https://example.com/item/1")
+        var res = Items.post(api.as(user), kind.path(), UUID.randomUUID(), "https://example.com/item/1")
                 .expectProblem(400, "validation");
         assertThat(res.<String>json("$.errors[0].field")).isEqualTo("sourceUrl");
         assertThat(res.body()).doesNotContain("example.com");

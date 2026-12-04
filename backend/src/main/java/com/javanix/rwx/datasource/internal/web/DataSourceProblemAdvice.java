@@ -1,6 +1,6 @@
 package com.javanix.rwx.datasource.internal.web;
 
-import com.javanix.rwx.common.Problems;
+import com.javanix.portal.web.Problems;
 import com.javanix.rwx.datasource.CatalogException.ProviderError;
 import com.javanix.rwx.datasource.CatalogException.ProviderRateLimited;
 import com.javanix.rwx.datasource.CatalogException.ProviderTimeout;

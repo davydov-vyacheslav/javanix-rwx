@@ -21,20 +21,10 @@ spring:
     schemas: ${rwx.db.schema}
     default-schema: ${rwx.db.schema}
     create-schemas: false
-  web:
-    resources:
-      add-mappings: false
-  main:
-    # with structured logging every stdout line must be JSON, the banner is not
-    banner-mode: off
-  mvc:
-    problemdetails:
-      enabled: true
   session:
     # tables come from V001
     jdbc:
       initialize-schema: never
-    timeout: 30d
   http:
     # the provider clients: fixed origin (operator-configurable below), never follow a redirect
     serviceclient:
@@ -49,16 +39,34 @@ spring:
         read-timeout: 8s
         redirects: dont-follow
 
+# The platform defaults come from javanix-common-web (probes and Prometheus on the management port, graceful shutdown,
+# forwarded headers, problem details, 30-day session, no banner, the 1 MiB request body bound portal.limits.max-body-bytes);
+# the OIDC login, the session cookie and the security headers from javanix-common-identity. What differs here:
+portal:
+  security:
+    # the covers: the page loads them (img-src) and the service worker fetches them for its cache (connect-src; fetch() is
+    # checked against connect-src, every redirect hop too), so the hosts are in both; the worker and the manifest are
+    # the app's own origin. No path is readable without a session.
+    csp:
+      img-src: https://covers.openlibrary.org, https://archive.org, https://*.archive.org, https://image.tmdb.org
+      connect-src: https://covers.openlibrary.org, https://archive.org, https://*.archive.org, https://image.tmdb.org
+      worker-src: "'self'"
+      manifest-src: "'self'"
+# portal.auth.idp.{issuer,internal-url,client-id,client-secret} are set by the operator (PORTAL_AUTH_IDP_*, the secret also as a
+# configtree file); a blank required one fails startup. portal.apps-url (PORTAL_APPS_URL) is the portal apps.json for the app
+# switcher; absent = no switcher.
+
 rwx:
+  # Per-user bounds (RWX_LIMITS_*). A create beyond a bound is 422 limit_reached. Only live items count. Defaults shown.
+  limits:
+    max-books: 2000
+    max-movies: 2000
+    max-subscriptions: 500
+    max-licenses: 500
   # Every new account gets a small demo dataset (books, movies and series, subscriptions, licenses) in its sign-up
   # transaction. false: accounts start empty (the tests do).
   demo-data:
     enabled: true
-  # rwx.auth.idp.{issuer,internal-url,client-id,client-secret} are set by the operator (RWX_AUTH_IDP_*, the secret
-  # also as a configtree file); a blank one fails startup
-  portal:
-    # public URL of the portal apps.json for the app switcher (RWX_PORTAL_APPS_URL); empty = no switcher
-    apps-url: ${RWX_PORTAL_APPS_URL:}
   db:
     # the one schema the app, Flyway and Spring Session use; public unless RWX_DB_SCHEMA overrides it
     schema: ${RWX_DB_SCHEMA:public}
@@ -71,22 +79,10 @@ rwx:
     movies:
       default: tmdb
 
-server:
-  shutdown: graceful
-  # behind Traefik: lets the session cookie get Secure from X-Forwarded-Proto, plain http on localhost
-  forward-headers-strategy: framework
-
 management:
-  # MANAGEMENT_SERVER_PORT (the chart sets 8081) moves the whole actuator to its own port; unset, it stays on the app port
+  # MANAGEMENT_SERVER_PORT (the chart sets 8081) moves the whole actuator to its own port; unset, it stays on the app port.
+  # RWX also exposes info (the library's default is health and prometheus); the port is never routed to the internet.
   endpoints:
     web:
       exposure:
         include: health,info,prometheus
-  endpoint:
-    health:
-      probes:
-        enabled: true
-  metrics:
-    tags:
-      application: ${spring.application.name}
-      version: ${build.version:unknown}

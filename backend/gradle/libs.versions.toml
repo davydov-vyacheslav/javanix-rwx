@@ -1,11 +1,18 @@
 [versions]
-spring-boot = "4.1.2"
-spring-modulith = "2.1.2"
+spring-boot = "4.2.0"
+spring-modulith = "2.2.0"
 openapi-generator = "7.27.0"
 wiremock = "3.13.2"
 graalvm-buildtools = "1.1.20"
+# the portal's shared libraries (infrastructure/shared), each versioned by its own tag
+javanix-common-identity = "0.1.1"
+javanix-common-web = "0.1.1"
+javanix-common-testkit = "0.1.1"
 
 [libraries]
+javanix-common-identity = { module = "com.javanix.portal:javanix-common-identity", version.ref = "javanix-common-identity" }
+javanix-common-web = { module = "com.javanix.portal:javanix-common-web", version.ref = "javanix-common-web" }
+javanix-common-testkit = { module = "com.javanix.portal:javanix-common-testkit", version.ref = "javanix-common-testkit" }
 spring-modulith-bom = { module = "org.springframework.modulith:spring-modulith-bom", version.ref = "spring-modulith" }
 wiremock-standalone = { module = "org.wiremock:wiremock-standalone", version.ref = "wiremock" }
 

@@ -83,7 +83,7 @@ class BookKind implements MediaKind {
     @SuppressWarnings("unchecked")
     public MediaService<?, ?, ?> service(MediaResolver<?, ?> drafts, MediaResolver<?, ?> catalog) {
         return new BookService(repository, (MediaResolver<BookRef, BookItem>) drafts,
-                (MediaResolver<BookRef, BookItem>) catalog, userLock, clock, tx);
+                (MediaResolver<BookRef, BookItem>) catalog, userLock, clock, tx, new com.javanix.rwx.common.Limits(2000, 2000, 500, 500));
     }
 
     @Override

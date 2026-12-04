@@ -3,9 +3,10 @@ package com.javanix.rwx.identity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.javanix.portal.identity.NotAuthenticatedException;
+import com.javanix.portal.identity.UserPrincipal;
 import com.javanix.rwx.identity.internal.persistence.CredentialRepository;
 import com.javanix.rwx.identity.internal.persistence.UserRepository;
-import com.javanix.rwx.identity.security.UserPrincipal;
 import com.javanix.rwx.testkit.IntegrationTest;
 import com.javanix.rwx.testkit.TestUsers;
 import java.util.List;

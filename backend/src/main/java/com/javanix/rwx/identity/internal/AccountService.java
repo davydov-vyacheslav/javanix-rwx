@@ -1,7 +1,9 @@
 package com.javanix.rwx.identity.internal;
 
+import com.javanix.portal.identity.AccountDisabledException;
+import com.javanix.portal.identity.ExternalProfile;
+import com.javanix.portal.identity.PortalAccounts;
 import com.javanix.rwx.identity.UserCreatedEvent;
-import com.javanix.rwx.identity.internal.exception.AccountDisabledException;
 import com.javanix.rwx.identity.internal.persistence.CredentialEntity;
 import com.javanix.rwx.identity.internal.persistence.CredentialRepository;
 import com.javanix.rwx.identity.internal.persistence.UserEntity;
@@ -16,9 +18,12 @@ import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Everything identity does to an account: login-or-create, profile, delete. */
+/**
+ * Everything identity does to an account: login-or-create (the library's sign-in calls it through {@link PortalAccounts}),
+ * profile, delete.
+ */
 @Service
-public class AccountService {
+public class AccountService implements PortalAccounts {
 
     private final UserRepository users;
     private final CredentialRepository credentials;
@@ -39,9 +44,10 @@ public class AccountService {
      * Known credential: refresh its metadata and return the user. Unknown: create user and credential
      * in one transaction. Concurrent first logins of one identity race on the unique (type, external_id); the loser's
      * transaction is rolled back and the retry (a fresh transaction, the retry advice wraps the transactional one)
-     * finds the winner's credential. {@code locale} (en, ru or uk, see {@link com.javanix.rwx.identity.internal.oidc.IdpUserService}) only matters for a new
+     * finds the winner's credential. {@code locale} (en, ru or uk, from {@code portal.security.sign-up-locales}) only matters for a new
      * user: it fixes the account's locale.
      */
+    @Override
     @Retryable(includes = DataIntegrityViolationException.class, maxRetries = 3, delay = 20, jitter = 20)
     @Transactional
     public UUID loginOrCreate(ExternalProfile profile, String locale) {

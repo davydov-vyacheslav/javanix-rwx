@@ -24,12 +24,12 @@ Before reporting a task done, answer in the report: which platform or library fa
 ## Where code lives
 
 10. **Module root is the published API only.** Everything else goes into a feature sub-package (`media.book`, `media.movie`) or the module's `common` sub-package; no new public class in the root (past: `TitleKey` exposure). **[test]** a root class nobody outside the module uses is reported (frozen baseline; do not add to it).
-11. **Errors shared across modules live in `common`.** `common` depends on no feature module. **[test]**
+11. **Errors shared across modules live in `common`.** `common` depends on no feature module. **[test]** The generic ones (validation, not found, limits, the request size, a query timeout, the security problems) are the shared library's (`javanix-common-web`); `common` keeps only what RWX alone has (`GoneException`, `DuplicateException`, the `sourceUrl` violation, the per-user `Limits`). A fix to security or problem handling belongs in the library, not in a copy here.
 12. **Modulith boundaries:** modules talk through published APIs and events, never another module's repositories or entities (`PlatformTests.modulesAreWellFormed`). Inside a module, sub-package dependencies are checked too (`PackageStructureTests`).
 
 ## Hygiene
 
-13. **Constructor injection only; no `System.out`.** **[test]**
+13. **Constructor injection only; no `System.out`.** **[test]** The architecture rules are the portal's shared ones (`PortalArchitectureRules` in `javanix-common-testkit`); `ArchitectureTests` only names the packages. The frozen store `archunit_store` holds the violations that existed when the rules were adopted (it was regenerated once when the app switched to the shared rules: the same violations, minus one that moved to the library).
 14. **Comments say why, not what**, and are sparse. No restating the code, no task or phase references in code.
 15. **Never log or return secrets** (license keys, provider API keys, tokens, user queries); a test proves it for new provider calls (`ProviderClientsTests`).
 16. **Tests assert behaviour once, on real Postgres.** No mocking the database; WireMock only for external HTTP. Do not duplicate a test per kind or per layer.

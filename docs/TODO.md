@@ -6,6 +6,9 @@ Sources of truth: `backend/.../db/migration/V001__initial_schema.sql` for the sc
 
 ## Owner decisions and checks (open now)
 
+- Browser check of the change `security-hardening` (full Content-Security-Policy, Referrer-Policy): sign in and out, the lists, the service worker (install, offline, covers served from its cache after a first online load: the cover hosts must be in `connect-src` as well as `img-src`, a service worker `fetch()` is checked against `connect-src`), the app switcher, the avatar. A violation shows in the browser console as "Refused to ...".
+- Frontend messages for the new problem codes `limit_reached` (422 on create, a per-user bound) and `payload_too_large` (413): the SPA treats an unknown code generically for now; translated texts en, ru, uk belong to a frontend change. Bounds: `rwx.limits.max-books` and `max-movies` 2000, `max-subscriptions` and `max-licenses` 500, `max-body-bytes` 1 MiB (properties, see `application.yaml`).
+- Proxy-level rate limits for the API are platform work (portal TODO); the application has no rate limit of its own for the lists.
 - Live TMDb check with a real key entered in Settings > Sources (search, movie, tv). Not confirmed by the owner yet.
 
 ## Phase 5 leftovers (PWA and desktop)
@@ -41,7 +44,7 @@ Open items from the build:
 - Server 400 field messages are shown in English in the reminders sheet: the contract has no localizable code per violation (`Problem` field errors carry only `message`). Add a code (or a code-to-text map) to the contract to localize them.
 - `MAX_EXPIRY` (2999-12-31) and `MAX_CUSTOM_DAYS` (36500) in `features/reminders/ReminderSheet.tsx` mirror the contract and V001 bounds by hand: derive them from the generated client or add a test that compares them to `openapi.yaml`.
 - `minProperties: 1` is still in the contract for `UpdateSettingsRequest` (the generator does not enforce it; `SettingsService` checks it by hand). The media and reminders update schemas have none: an empty PATCH is a 200 no-op there. Either drop it from settings too or enforce it everywhere.
-- `SearchQuery` / `SourceUrlQuery` in the contract carry no `minLength`/`maxLength` (the server checks 3 to 200 code points and the URL length): if limits are ever put into the contract, `ProblemAdvice` needs a `ConstraintViolationException` handler (none exists) to keep the 400 `validation` shape.
+- `SearchQuery` / `SourceUrlQuery` in the contract carry no `minLength`/`maxLength` (the server checks 3 to 200 code points and the URL length): if limits are ever put into the contract, the shared problem advice (`javanix-common-web`) already maps `ConstraintViolationException` and the method-validation failures to the 400 `validation` shape.
 - The card's open area intentionally has no focus indicator (owner decision): revisit only if keyboard accessibility becomes a requirement.
 - Frontend cleanup, low priority: `Avatar` (`features/settings/AccountSection.tsx`) is exported but used only in its file, `SourceRef` (`features/settings/useDataSources.ts`) and `ApiClientOptions` (`api/client.ts`) are exported but used only in their files: drop the `export`; `features/media/AddSheet.tsx` is 467 lines: split if it grows.
 - `docs/dev-notes.md` still says Settings is "the only signed-in screen until Phase 3" (Smoke checks) and has no media smoke checks: refresh it with the Phase 3 manual checks.
@@ -51,7 +54,7 @@ Open items from the build:
 - Security checks (owner request 2026-11-21), see ROADMAP phase 9: CodeQL or Semgrep in CI, dependency audit (npm, Gradle, Dependabot), Trivy image scan, secret scanning, OWASP Top 10 review, ZAP baseline scan, headers and CSP, isolation tests as an authorization review.
 - The license key is plaintext until the Security phase (ROADMAP phase 9): DB column, API, TanStack cache, IndexedDB (offline sync phase 11) and the export file.
 - Key storage and encryption: data source API keys stay in `user_source_keys.api_key` as is (no encryption, no `user_secrets`, no key status; `datasource` spec and design agree, the old contradiction is gone). Rethink after seeing how it behaves: AES-GCM with versioned keys (a key version column would be a new migration after the first deploy). Never log keys either way. The license key is returned to its owner and stored in plaintext until the Security phase 9 (reminders spec).
-- Explicit `CookieSerializer` (`identity/security/SecurityConfig.java`): try dropping the bean in favour of Boot properties (`server.servlet.session.cookie.*`, `spring.session.*`), decided by a `SpringBootTest(webEnvironment = RANDOM_PORT)` test asserting the `SESSION` cookie flags (HttpOnly, SameSite=Lax, Max-Age 30d) on the real embedded server.
+- The explicit `CookieSerializer` is now the shared library's (`javanix-common-identity`; its notes say Boot applies `server.servlet.session.cookie.*` only through an embedded server, so the library sets the cookie explicitly): any change belongs to the library.
 
 ## After the first deploy (iPhone and device checks)
 

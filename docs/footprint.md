@@ -39,3 +39,8 @@ Soak median 319 MiB gives request 320Mi; highest 350 MiB times 1.25 is 437 MiB, 
 ## Not covered
 
 Signed-in traffic (media lists, search through provider REST clients over TLS, reminders scheduler, Caffeine caches, session writes): the live set and RSS there are unmeasured, so heap and limits are provisional. Provider TLS from the jlink runtime was not exercised (modules `jdk.crypto.ec` and `java.net.http` are present; the app starts clean with no warnings or errors). amd64 not measured. Re-measure after the first deploy and with a signed-in session.
+
+## After the move to Spring Boot 4.2.0 and Modulith 2.2.0 (2026-12-04, not tuned)
+
+Quick comparison on an amd64-or-arm64 Docker Desktop host, plain `docker run` of the image next to a Postgres 17 container, no memory limit, 60 s idle after the start, the same flags: image 153 MB before and 147 MB after; `VmRSS` 309 MB before (4.1.2) and 314 MB after (4.2.0), `RssAnon` 277 and 281 MB; start 6.1 s and 7.3 s. The numbers are within the run-to-run noise of this document (about 10 MB); nothing was changed to the flags. A soak run on the portal k3d is the owner's step before the first deploy.
+

@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "com.javanix"
-// both come from deploy/ci/version.sh in CI and the image build; .git is not in the Docker context, so the commit is never read here
+// both come from the portal's scripts/ci/version.sh (infrastructure repository) in CI and the image build; .git is not in the Docker context, so the commit is never read here
 version = providers.gradleProperty("appVersion").getOrElse("0.1.0-SNAPSHOT")
 val gitSha = providers.gradleProperty("gitSha").getOrElse("unknown")
 
@@ -19,6 +19,11 @@ java {
 
 repositories {
     mavenCentral()
+    // the portal's shared libraries: a static Maven repository on GitHub Pages, public, no credentials
+    maven {
+        url = uri("https://davydov-vyacheslav.github.io/javanix-infrastructure/maven")
+        content { includeGroup("com.javanix.portal") }
+    }
 }
 
 
@@ -38,6 +43,10 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-session-jdbc")
     implementation("org.springframework.modulith:spring-modulith-starter-core")
 
+    // OIDC login and session security, problem details, request size limit, SPA resources (autoconfigured; the app brings Spring)
+    implementation(libs.javanix.common.identity)
+    implementation(libs.javanix.common.web)
+
     implementation("com.github.ben-manes.caffeine:caffeine")
     implementation("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
@@ -53,6 +62,7 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-postgresql")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.springframework.modulith:spring-modulith-starter-test")
+    testImplementation(libs.javanix.common.testkit)
     // the only allowed stub, and only for external HTTP (provider APIs); standalone shades Jetty and Jackson
     testImplementation(libs.wiremock.standalone)
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

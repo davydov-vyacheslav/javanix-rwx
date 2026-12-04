@@ -12,6 +12,8 @@ const KEYS: Partial<Record<ApiErrorKind, MessageKey>> = {
   source_key_invalid: 'media.error.source_key_invalid',
   source_key_rejected: 'media.error.source_key_rejected',
   rate_limited: 'media.error.rate_limited',
+  limit_reached: 'media.error.limit_reached',
+  payload_too_large: 'media.error.payload_too_large',
   provider_error: 'media.error.provider_error',
   provider_rate_limited: 'media.error.provider_rate_limited',
   provider_timeout: 'media.error.provider_timeout',

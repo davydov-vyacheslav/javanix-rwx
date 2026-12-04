@@ -82,7 +82,7 @@ kubectl -n rwx describe pod -l app.kubernetes.io/instance=rwx | tail -30
 kubectl -n rwx logs deploy/rwx --tail=50
 ```
 
-Typical: `ImagePullBackOff` (package private or tag missing); `CrashLoopBackOff` with a blank-property message for `rwx.auth.idp.*` or `rwx.datasource.contact` (values missing); `password authentication failed` or a connection timeout (`rwx-db` differs from `pg-rwx`, or namespace `rwx` lacks `portal.dev/db-access=true`); the pod `Running` but not `Ready` (probe path or the management port, section 6 of the contract).
+Typical: `ImagePullBackOff` (package private or tag missing); `CrashLoopBackOff` with a message that the OIDC client "is not configured correctly" (the properties `portal.auth.idp.*`) or a blank-property message for `rwx.datasource.contact` (values missing); `password authentication failed` or a connection timeout (`rwx-db` differs from `pg-rwx`, or namespace `rwx` lacks `portal.dev/db-access=true`); the pod `Running` but not `Ready` (probe path or the management port, section 6 of the contract).
 
 Memory: the image caps the heap at 128m (flags in `deploy/Dockerfile`, numbers in `docs/footprint.md`) and the pod limit is 448Mi. `OOMKilled` means the container limit was hit (raise `resources.limits.memory`); a `java.lang.OutOfMemoryError` exit (the JVM exits on it, the pod restarts) means the heap cap is too low: set `javaOpts` to the whole flag string of the Dockerfile with a larger `-Xmx`, then fix the Dockerfile. Both figures are from a run without signed-in traffic.
 

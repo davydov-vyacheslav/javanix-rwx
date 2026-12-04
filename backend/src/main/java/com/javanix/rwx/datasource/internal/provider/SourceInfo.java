@@ -23,7 +23,7 @@ public interface SourceInfo {
      * Format check and provider check of a key the user is saving. The default accepts anything (a source without a
      * key never gets here).
      *
-     * @throws com.javanix.rwx.common.InvalidRequestException the key breaks the source's format
+     * @throws com.javanix.portal.web.InvalidRequestException the key breaks the source's format
      * @throws SourceKeyRejectedException                     the provider refused the key
      */
     default void validateKey(String key) {

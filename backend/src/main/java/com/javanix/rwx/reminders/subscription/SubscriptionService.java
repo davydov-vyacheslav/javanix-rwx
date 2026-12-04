@@ -1,5 +1,7 @@
 package com.javanix.rwx.reminders.subscription;
 
+import com.javanix.rwx.common.Limits;
+import com.javanix.rwx.identity.UserLock;
 import com.javanix.rwx.reminders.common.ReminderEntity;
 import com.javanix.rwx.reminders.common.ReminderService;
 import java.time.Clock;
@@ -12,8 +14,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 class SubscriptionService extends ReminderService<SubscriptionEntity> {
 
-    SubscriptionService(SubscriptionRepository subscriptions, Clock clock, TransactionTemplate tx) {
-        super(subscriptions, clock, tx);
+    SubscriptionService(SubscriptionRepository subscriptions, UserLock userLock, Clock clock, TransactionTemplate tx,
+            Limits limits) {
+        super(subscriptions, userLock, clock, tx, limits.maxSubscriptions());
     }
 
     @Override

@@ -11,5 +11,5 @@ npm run dev                                 # http://localhost:5173, /api and /a
 ```
 
 `src/api/schema.d.ts` is generated from `../api/openapi.yaml` by `npm run api:gen` (run automatically before dev, build, lint, typecheck, test).
-`VITE_APP_VERSION` (build time, from `deploy/ci/version.sh`) is shown as "RWX <version>" in the About group of Settings, next to a link to the source code (`SOURCE_URL` in `features/settings/AboutSection.tsx`); empty or unset shows `dev`.
+`VITE_APP_VERSION` (build time, from the portal's `scripts/ci/version.sh`, run by CI) is shown as "RWX <version>" in the About group of Settings, next to a link to the source code (`SOURCE_URL` in `features/settings/AboutSection.tsx`); empty or unset shows `dev`.
 Checks: `npm run format:check` (Prettier; `npm run format` rewrites), `npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build`.

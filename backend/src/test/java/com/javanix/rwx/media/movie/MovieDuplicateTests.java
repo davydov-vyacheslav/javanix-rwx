@@ -79,6 +79,6 @@ class MovieDuplicateTests {
                         null, null);
             }
         };
-        return new MovieService(repository, drafts, fixed, userLock, clock, tx).create(user, UUID.randomUUID(), "https://x");
+        return new MovieService(repository, drafts, fixed, userLock, clock, tx, new com.javanix.rwx.common.Limits(2000, 2000, 500, 500)).create(user, UUID.randomUUID(), "https://x");
     }
 }

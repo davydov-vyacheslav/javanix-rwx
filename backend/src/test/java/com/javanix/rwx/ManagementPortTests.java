@@ -3,9 +3,10 @@ package com.javanix.rwx;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import tools.jackson.databind.json.JsonMapper;
-import com.javanix.rwx.testkit.OidcStub;
+import com.javanix.portal.testkit.OidcStub;
 import com.javanix.rwx.testkit.TestInfra;
-import com.javanix.rwx.testkit.TestPostgres;
+import com.javanix.portal.testkit.PortalTestInfra;
+import com.javanix.portal.testkit.TestPostgres;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -28,7 +29,7 @@ import org.springframework.web.util.UriUtils;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "management.server.port=0", "logging.structured.format.console=ecs"})
 @AutoConfigureMockMvc // TestInfra's Api needs a MockMvc bean
-@Import({TestInfra.class, TestPostgres.class})
+@Import({PortalTestInfra.class, TestInfra.class, TestPostgres.class})
 @ExtendWith(OutputCaptureExtension.class)
 class ManagementPortTests {
 
@@ -94,7 +95,8 @@ class ManagementPortTests {
     void redirectUrisFollowTheForwardedHeadersBehindTheProxy() throws Exception {
         var origin = "https://rwx.example.com";
         var start = send("GET", "/oauth2/authorization/idp", null, null);
-        assertThat(start.statusCode()).isEqualTo(302);
+        // Spring Framework 7.1 (Boot 4.2) answers sendRedirect behind the forwarded-header filter with 303; a browser follows both
+        assertThat(start.statusCode()).isIn(302, 303);
         var location = start.headers().firstValue("Location").orElseThrow();
         var query = UriComponentsBuilder.fromUriString(location).build().getQueryParams();
         assertThat(decode(query.getFirst("redirect_uri"))).isEqualTo(origin + "/api/v1/auth/oidc/callback");
@@ -103,7 +105,9 @@ class ManagementPortTests {
         idp.issueCode("fwd", location, c -> c.subject("fwd-sub"));
         var preAuth = cookie(start, "SESSION");
         var callback = send("GET", "/api/v1/auth/oidc/callback?code=fwd&state=" + query.getFirst("state"), preAuth, null);
-        assertThat(callback.headers().firstValue("Location")).contains(origin + "/");
+        // Boot 4.2 sends relative redirects by default (server.tomcat.servlet.use-relative-redirects): the browser resolves
+        // the Location against the public origin; an absolute one built from the forwarded headers is equally right
+        assertThat(callback.headers().firstValue("Location").orElseThrow()).isIn("/", origin + "/");
         var session = cookie(callback, "SESSION");
 
         var csrf = cookie(send("GET", "/", null, null), "XSRF-TOKEN");
@@ -113,6 +117,24 @@ class ManagementPortTests {
         var redirectUrl = UriComponentsBuilder.fromUriString(JsonMapper.builder().build().readTree(logout.body())
                 .get("redirectUrl").asString()).build().getQueryParams();
         assertThat(decode(redirectUrl.getFirst("post_logout_redirect_uri"))).isEqualTo(origin + "/");
+    }
+
+    @Test
+    void behindAProxyThatTerminatesHttpsTheCookiesAreSecure() throws Exception {
+        var start = send("GET", "/oauth2/authorization/idp", null, null);
+        var location = start.headers().firstValue("Location").orElseThrow();
+        var state = UriComponentsBuilder.fromUriString(location).build().getQueryParams().getFirst("state");
+        assertThat(setCookie(start, "SESSION")).contains("Secure", "HttpOnly", "SameSite=Lax");
+
+        idp.issueCode("secure-1", location, c -> c.subject("secure-sub"));
+        var callback = send("GET", "/api/v1/auth/oidc/callback?code=secure-1&state=" + state,
+                cookie(start, "SESSION"), null);
+        assertThat(callback.statusCode()).isIn(302, 303);
+        assertThat(setCookie(callback, "SESSION")).contains("Secure", "HttpOnly", "SameSite=Lax", "Max-Age=2592000");
+
+        // a real server renders the SameSite of the CSRF cookie too, and the script must still be able to read it
+        var csrf = setCookie(send("GET", "/", null, null), "XSRF-TOKEN");
+        assertThat(csrf).contains("Secure", "SameSite=Lax").doesNotContain("HttpOnly");
     }
 
     private HttpResponse<String> send(String method, String path, String cookies, String csrfToken) throws Exception {
@@ -132,6 +154,12 @@ class ManagementPortTests {
     private static String cookie(HttpResponse<?> response, String name) {
         return response.headers().allValues("Set-Cookie").stream().filter(c -> c.startsWith(name + "="))
                 .map(c -> c.substring(0, c.indexOf(';'))).findFirst().orElseThrow();
+    }
+
+    /** The whole Set-Cookie header (attributes included) for the name. */
+    private static String setCookie(HttpResponse<?> response, String name) {
+        return response.headers().allValues("Set-Cookie").stream().filter(c -> c.startsWith(name + "="))
+                .findFirst().orElseThrow();
     }
 
     private static String decode(String value) {

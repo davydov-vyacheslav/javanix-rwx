@@ -58,13 +58,13 @@ RWX is a confidential OIDC client of the IdP (Spring Authorization Server, GitHu
 | consent | not required |
 | client secret | stored `{bcrypt}` in the IdP's client Secret (production, sealed); RWX holds the plain value in `rwx-oidc` |
 
-URLs the app is given (chart values, rendered into the ConfigMap as `rwx.auth.idp.*`; all required at startup except the last):
+URLs the app is given (chart values, rendered into the ConfigMap as `portal.auth.idp.*`, the keys of the shared library `javanix-common-identity`; all required at startup except the last):
 
 | Value | Property | Meaning |
 |---|---|---|
-| `auth.idp.issuer` | `rwx.auth.idp.issuer` | the public issuer, equal to the ID token `iss`; the browser is sent to `<issuer>/oauth2/authorize`, and `<issuer>/connect/logout` is the end-session endpoint |
-| `auth.idp.internalUrl` | `rwx.auth.idp.internal-url` | optional; base for the server-side calls (`/oauth2/token`, `/oauth2/jwks`) when the issuer is not reachable from the pod; empty means the issuer |
-| `auth.idp.clientId` | `rwx.auth.idp.client-id` | `rwx` |
+| `auth.idp.issuer` | `portal.auth.idp.issuer` | the public issuer, equal to the ID token `iss`; the browser is sent to `<issuer>/oauth2/authorize`, and `<issuer>/connect/logout` is the end-session endpoint |
+| `auth.idp.internalUrl` | `portal.auth.idp.internal-url` | optional; base for the server-side calls (`/oauth2/token`, `/oauth2/jwks`) when the issuer is not reachable from the pod; empty means the issuer |
+| `auth.idp.clientId` | `portal.auth.idp.client-id` | `rwx` |
 
 There is no OIDC discovery: the app starts while the IdP is down, and an IdP outage blocks sign-in only (an RWX session lasts 30 days). The endpoint paths are the Spring Authorization Server defaults, which the IdP must not override.
 
@@ -84,7 +84,7 @@ Logout is RP-initiated: `POST /api/v1/auth/logout` ends the RWX session and retu
 | Secret (namespace `rwx`) | Keys | Chart value | Mounted as file |
 |---|---|---|---|
 | `rwx-db` | `username`, `password` | `database.existingSecret` | `spring.datasource.username`, `spring.datasource.password` |
-| `rwx-oidc` | `client-secret` | `auth.idp.existingSecret` | `rwx.auth.idp.client-secret` |
+| `rwx-oidc` | `client-secret` | `auth.idp.existingSecret` | `portal.auth.idp.client-secret` |
 
 Reserved for later phases, same mechanism (a projected file named after the Spring property, no env var): the AES-GCM key set for license keys (Security phase 9, `rwx.crypto...`) and the Web Push VAPID pair (Push phase 10). The names are fixed by those changes.
 

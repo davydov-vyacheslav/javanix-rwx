@@ -2,7 +2,7 @@ package com.javanix.rwx.identity.internal.web;
 
 import com.javanix.rwx.api.PortalApi;
 import com.javanix.rwx.api.model.Portal;
-import com.javanix.rwx.identity.security.PortalProperties;
+import com.javanix.portal.identity.PortalProperties;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 

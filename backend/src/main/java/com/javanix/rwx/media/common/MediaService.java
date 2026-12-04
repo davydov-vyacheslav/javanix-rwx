@@ -1,9 +1,11 @@
 package com.javanix.rwx.media.common;
 
+import com.javanix.rwx.common.SourceUrlViolation;
 import com.javanix.rwx.common.DuplicateException;
 import com.javanix.rwx.common.GoneException;
-import com.javanix.rwx.common.InvalidRequestException;
-import com.javanix.rwx.common.NotFoundException;
+import com.javanix.portal.web.InvalidRequestException;
+import com.javanix.portal.web.LimitReachedException;
+import com.javanix.portal.web.NotFoundException;
 import com.javanix.rwx.datasource.CatalogException;
 import com.javanix.rwx.datasource.MediaItem;
 import com.javanix.rwx.datasource.MediaRef;
@@ -33,15 +35,17 @@ public abstract class MediaService<E extends MediaEntity, R extends MediaRef, I 
     private final UserLock userLock;
     private final Clock clock;
     private final TransactionTemplate tx;
+    private final int maxItems;
 
     protected MediaService(MediaRepository<E, ?> repository, MediaResolver<R, I> drafts, MediaResolver<R, I> catalog,
-            UserLock userLock, Clock clock, TransactionTemplate tx) {
+            UserLock userLock, Clock clock, TransactionTemplate tx, int maxItems) {
         this.repository = repository;
         this.drafts = drafts;
         this.catalog = catalog;
         this.userLock = userLock;
         this.clock = clock;
         this.tx = tx;
+        this.maxItems = maxItems;
     }
 
     /** The live row of this provider identity, looked up from the URL alone. */
@@ -76,7 +80,7 @@ public abstract class MediaService<E extends MediaEntity, R extends MediaRef, I 
             return tx.execute(status -> insert(userId, id, item, TitleKey.of(item.title())));
         }
         var ref = catalog.identify(sourceUrl)
-                .orElseThrow(() -> InvalidRequestException.unrecognizedSourceUrl());
+                .orElseThrow(() -> SourceUrlViolation.unrecognized());
         // the identity comes from the URL, so a known item costs no provider call (and no key)
         findByIdentity(userId, ref).ifPresent(e -> {
             throw new DuplicateException(e.getId());
@@ -102,6 +106,10 @@ public abstract class MediaService<E extends MediaEntity, R extends MediaRef, I 
         findDuplicate(userId, item, externalId).ifPresent(existingId -> {
             throw new DuplicateException(existingId);
         });
+        // under the user lock, after the answers for a repeat and a duplicate: only a genuinely new item can be refused
+        if (repository.countByUserIdAndDeletedAtIsNull(userId) >= maxItems) {
+            throw new LimitReachedException();
+        }
         return new CreateResult<>(repository.saveAndFlush(newEntity(userId, id, externalId, item, clock)), true);
     }
 

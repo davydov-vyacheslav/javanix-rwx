@@ -10,7 +10,7 @@ import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.javanix.rwx.datasource.internal.provider.Fixtures;
 import com.javanix.rwx.datasource.internal.provider.persistence.UserSourceKeyRepository;
-import com.javanix.rwx.testkit.Api;
+import com.javanix.portal.testkit.Api;
 import com.javanix.rwx.testkit.IntegrationTest;
 import com.javanix.rwx.testkit.TestKeys;
 import com.javanix.rwx.testkit.TestUsers;

@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.javanix.rwx.api.model.MovieSourceId;
-import com.javanix.rwx.common.InvalidRequestException;
+import com.javanix.portal.web.InvalidRequestException;
 import com.javanix.rwx.media.common.MediaSeed;
 import com.javanix.rwx.media.common.MediaUrls;
 import com.javanix.rwx.testkit.IntegrationTest;

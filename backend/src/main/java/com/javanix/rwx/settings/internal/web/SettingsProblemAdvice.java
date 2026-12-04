@@ -1,7 +1,7 @@
 package com.javanix.rwx.settings.internal.web;
 
-import com.javanix.rwx.common.Problems;
-import com.javanix.rwx.common.Violation;
+import com.javanix.portal.web.Problems;
+import com.javanix.portal.web.Violation;
 import com.javanix.rwx.settings.internal.InvalidSettingsException;
 import java.util.List;
 import org.springframework.core.Ordered;

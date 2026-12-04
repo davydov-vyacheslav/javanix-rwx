@@ -12,7 +12,8 @@ import com.github.tomakehurst.wiremock.client.WireMock;
 import com.javanix.rwx.datasource.internal.provider.Fixtures;
 import com.javanix.rwx.datasource.internal.provider.persistence.UserSourceKeyRepository;
 import com.javanix.rwx.media.common.MediaUrls;
-import com.javanix.rwx.testkit.Api;
+import com.javanix.portal.testkit.Api;
+import com.javanix.rwx.testkit.Items;
 import com.javanix.rwx.testkit.IntegrationTest;
 import com.javanix.rwx.testkit.TestKeys;
 import com.javanix.rwx.testkit.TestUsers;
@@ -53,7 +54,7 @@ class ProviderCreateApiTests {
     }
 
     private Api.Res post(TestUser user, String path, UUID id, String url) {
-        return api.as(user).postItem(path, id, url);
+        return Items.post(api.as(user), path, id, url);
     }
 
     private static String freshWork() {

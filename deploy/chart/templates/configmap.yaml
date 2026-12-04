@@ -8,9 +8,9 @@
 {{- $config := dict
       "spring" (dict "config" (dict "import" "configtree:/secrets/")
                      "datasource" (dict "url" $url "hikari" (dict "maximum-pool-size" .Values.database.poolSize)))
-      "rwx" (dict "auth" (dict "idp" $idp)
-                  "portal" (dict "apps-url" .Values.portal.appsUrl)
-                  "datasource" (dict "contact" .Values.datasourceContact))
+      "portal" (dict "auth" (dict "idp" $idp)
+                     "apps-url" .Values.portal.appsUrl)
+      "rwx" (dict "datasource" (dict "contact" .Values.datasourceContact))
       "logging" (dict "structured" (dict "format" (dict "console" "ecs"))) }}
 apiVersion: v1
 kind: ConfigMap

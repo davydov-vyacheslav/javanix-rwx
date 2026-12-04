@@ -3,7 +3,7 @@ package com.javanix.rwx.datasource.internal.provider;
 import com.javanix.rwx.api.model.DataSourceId;
 import com.javanix.rwx.api.model.DefaultDataSource;
 import com.javanix.rwx.api.model.ResourceType;
-import com.javanix.rwx.common.NotFoundException;
+import com.javanix.portal.web.NotFoundException;
 import com.javanix.rwx.datasource.internal.provider.persistence.UserDefaultSourceEntity;
 import com.javanix.rwx.datasource.internal.provider.persistence.UserDefaultSourceRepository;
 import com.javanix.rwx.datasource.internal.provider.persistence.UserSourceKeyEntity;
@@ -96,7 +96,7 @@ public class UserDataSourceService implements SourceKeys, AccountExportContribut
      *
      * @throws NotFoundException                                    the pair is not registered or needs no key
      * @throws com.javanix.rwx.datasource.CatalogException.RateLimited our own limit (429)
-     * @throws com.javanix.rwx.common.InvalidRequestException       the key breaks the source's format (400)
+     * @throws com.javanix.portal.web.InvalidRequestException       the key breaks the source's format (400)
      * @throws SourceKeyRejectedException                           the provider refused the key (422)
      */
     public Map<ResourceType, List<SourceState>> saveKey(UUID userId, ResourceType type, String source, String rawKey) {

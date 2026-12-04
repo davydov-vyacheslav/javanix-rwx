@@ -1,7 +1,7 @@
 package com.javanix.rwx.media.movie;
 
 import com.javanix.rwx.api.model.Movie;
-import com.javanix.rwx.common.ApiMapping;
+import com.javanix.portal.web.ApiMapping;
 import java.net.URI;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;

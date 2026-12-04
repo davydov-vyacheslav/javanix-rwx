@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.javanix.rwx.common.GoneException;
-import com.javanix.rwx.common.InvalidRequestException;
-import com.javanix.rwx.common.NotFoundException;
-import com.javanix.rwx.common.Violation;
+import com.javanix.portal.web.InvalidRequestException;
+import com.javanix.portal.web.NotFoundException;
+import com.javanix.portal.web.Violation;
+import com.javanix.rwx.identity.UserLock;
 import com.javanix.rwx.reminders.common.ReminderEntity.Fields;
+import com.javanix.rwx.reminders.common.ReminderService.CreateResult;
 import com.javanix.rwx.testkit.IntegrationTest;
 import com.javanix.rwx.testkit.TestUsers;
 import java.time.Duration;
@@ -43,6 +45,7 @@ class ReminderServiceTests {
     @Autowired ApplicationContext context;
     @Autowired JdbcClient jdbc;
     @Autowired PlatformTransactionManager tm;
+    @Autowired UserLock userLock;
 
     // the feature classes are package-private; their public bases are all a test in common can name
     ReminderService<ReminderEntity> service;
@@ -284,6 +287,32 @@ class ReminderServiceTests {
         assertThatThrownBy(() -> service.renew(user, id, LocalDate.parse("2026-03-15")))
                 .isInstanceOf(GoneException.class);
         assertThatThrownBy(() -> service.delete(user, UUID.randomUUID())).isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void twoConcurrentCreatesOfOneIdAnswerOneCreatedAndOneRepeatAndDoNotOverwrite() throws Exception {
+        var user = users.create().id();
+        var id = UUID.randomUUID();
+
+        // the test holds the user lock and queues both creates behind it, so that both read nothing first; without the
+        // lock the second one would merge into the first one's committed row and overwrite it
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var creates = new TransactionTemplate(tm).execute(status -> {
+                userLock.lock(user);
+                var first = pool.submit(() -> service.create(user, id, full("First", "monthly", "2026-03-15", null)));
+                awaitQueued("%for%update%", 1);
+                var second = pool.submit(() -> service.create(user, id, full("Second", "yearly", "2030-01-01", null)));
+                awaitQueued("%for%update%", 2);
+                return List.of(first, second);
+            });
+            var results = List.of(creates.get(0).get(), creates.get(1).get());
+
+            assertThat(results).extracting(CreateResult::created).containsExactlyInAnyOrder(true, false);
+            var winner = results.stream().filter(CreateResult::created).findFirst().orElseThrow().entity();
+            assertThat(results).extracting(r -> r.entity().getName()).containsOnly(winner.getName());
+            assertThat(service.get(user, id).getName()).isEqualTo(winner.getName());
+            assertThat(service.get(user, id).getVersion()).isEqualTo(1);
+        }
     }
 
     @ParameterizedTest

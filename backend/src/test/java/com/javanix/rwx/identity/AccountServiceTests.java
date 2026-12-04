@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.javanix.rwx.identity.internal.AccountService;
-import com.javanix.rwx.identity.internal.ExternalProfile;
-import com.javanix.rwx.identity.internal.exception.AccountDisabledException;
+import com.javanix.portal.identity.ExternalProfile;
+import com.javanix.portal.identity.AccountDisabledException;
 import com.javanix.rwx.identity.internal.persistence.CredentialRepository;
 import com.javanix.rwx.testkit.FailingSeeder;
 import com.javanix.rwx.testkit.IntegrationTest;

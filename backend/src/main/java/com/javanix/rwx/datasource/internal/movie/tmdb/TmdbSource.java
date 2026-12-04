@@ -1,9 +1,9 @@
 package com.javanix.rwx.datasource.internal.movie.tmdb;
 
 import com.javanix.rwx.api.model.MovieSourceId;
-import com.javanix.rwx.common.InvalidRequestException;
+import com.javanix.portal.web.InvalidRequestException;
 import java.net.URI;
-import com.javanix.rwx.common.Violation;
+import com.javanix.portal.web.Violation;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.javanix.rwx.datasource.CatalogException.ProviderError;
 import com.javanix.rwx.datasource.CatalogException.SourceKeyInvalid;

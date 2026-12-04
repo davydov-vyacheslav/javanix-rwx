@@ -3,10 +3,11 @@ package com.javanix.rwx.identity;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.javanix.rwx.identity.internal.persistence.CredentialRepository;
-import com.javanix.rwx.testkit.Api;
-import com.javanix.rwx.testkit.Api.Res;
+import com.javanix.portal.identity.UserPrincipal;
+import com.javanix.portal.testkit.Api;
+import com.javanix.portal.testkit.Api.Res;
 import com.javanix.rwx.testkit.IntegrationTest;
-import com.javanix.rwx.testkit.OidcStub;
+import com.javanix.portal.testkit.OidcStub;
 import com.javanix.rwx.testkit.TestUsers;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
@@ -33,6 +34,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.session.SessionRepository;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
@@ -269,6 +271,20 @@ class OidcLoginTests {
                     .doesNotContain(OidcStub.ACCESS_TOKEN);
         }
         assertThat(credentials.findAll()).noneMatch(c -> String.valueOf(c.getData()).contains("eyJ"));
+    }
+
+    @Test
+    void sessionStoreRoundTripsThePrincipalWithItsIdToken() throws Exception {
+        var sub = newSub();
+        var fresh = login(sub, c -> { }).expect(302).cookie("SESSION");
+
+        // findById deserializes the row written by the real JDBC store
+        var session = sessions.findById(sessionId(fresh));
+        var context = session.<SecurityContext>getAttribute("SPRING_SECURITY_CONTEXT");
+        var principal = (UserPrincipal) context.getAuthentication().getPrincipal();
+        // only the token string is stored, not the parsed token
+        assertThat(principal.idToken()).isInstanceOf(String.class);
+        assertThat(SignedJWT.parse(principal.idToken()).getJWTClaimsSet().getSubject()).isEqualTo(sub);
     }
 
     @Test

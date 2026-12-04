@@ -4,7 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.javanix.rwx.media.common.MediaSeed;
 import com.javanix.rwx.media.common.MediaUrls;
-import com.javanix.rwx.testkit.Api;
+import com.javanix.portal.testkit.Api;
+import com.javanix.rwx.testkit.Items;
 import com.javanix.rwx.testkit.IntegrationTest;
 import com.javanix.rwx.testkit.TestUsers;
 import java.util.UUID;
@@ -23,7 +24,7 @@ class MovieApiTests {
     @Autowired JdbcClient jdbc;
 
     private Api.Res create(TestUsers.TestUser user, UUID id, String title) {
-        return api.as(user).postItem(MOVIES, id, MediaUrls.draft(title));
+        return Items.post(api.as(user), MOVIES, id, MediaUrls.draft(title));
     }
 
     @Test

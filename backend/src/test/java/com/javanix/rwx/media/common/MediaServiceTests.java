@@ -10,9 +10,9 @@ import static org.mockito.Mockito.verify;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.javanix.rwx.common.GoneException;
-import com.javanix.rwx.common.InvalidRequestException;
-import com.javanix.rwx.common.NotFoundException;
-import com.javanix.rwx.common.Violation;
+import com.javanix.portal.web.InvalidRequestException;
+import com.javanix.portal.web.NotFoundException;
+import com.javanix.portal.web.Violation;
 import com.javanix.rwx.datasource.CatalogException;
 import com.javanix.rwx.datasource.MediaResolver;
 import com.javanix.rwx.testkit.IntegrationTest;

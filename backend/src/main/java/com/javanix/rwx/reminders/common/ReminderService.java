@@ -1,7 +1,9 @@
 package com.javanix.rwx.reminders.common;
 
 import com.javanix.rwx.common.GoneException;
-import com.javanix.rwx.common.NotFoundException;
+import com.javanix.portal.web.LimitReachedException;
+import com.javanix.portal.web.NotFoundException;
+import com.javanix.rwx.identity.UserLock;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -13,7 +15,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * What a user's list of one reminder type does the same way. The subclass (package-private in its feature package)
- * only builds its entity. Writes lock the row, so concurrent writers of one record queue instead of overwriting.
+ * only builds its entity. Writes lock the row, so concurrent writers of one record queue instead of overwriting; a
+ * create has no row to lock yet, so it takes the user lock (as a media create does).
  */
 public abstract class ReminderService<E extends ReminderEntity> {
 
@@ -22,21 +25,29 @@ public abstract class ReminderService<E extends ReminderEntity> {
     }
 
     private final ReminderRepository<E, ?> repository;
+    private final UserLock userLock;
     private final Clock clock;
     private final TransactionTemplate tx;
+    private final int maxItems;
 
-    protected ReminderService(ReminderRepository<E, ?> repository, Clock clock, TransactionTemplate tx) {
+    protected ReminderService(ReminderRepository<E, ?> repository, UserLock userLock, Clock clock,
+            TransactionTemplate tx, int maxItems) {
         this.repository = repository;
+        this.userLock = userLock;
         this.clock = clock;
         this.tx = tx;
+        this.maxItems = maxItems;
     }
 
     protected abstract E newEntity(UUID userId, UUID id, ReminderEntity.Fields fields, Instant now);
 
     /**
-     * A live id answers with the stored row and ignores the body; a tombstone is gone. Not transactional here: a
-     * concurrent create of the same id fails on the primary key, and that rolled-back insert is answered by reading
-     * the winner's row again (the live row, or gone for a tombstone).
+     * A live id answers with the stored row and ignores the body; a tombstone is gone. Not transactional here: the
+     * unlocked read answers a plain repeat. A new id is inserted under the user lock after reading the id again: the
+     * id is client-chosen, so Spring Data saves it with a merge, and a create that read nothing before another one
+     * committed would otherwise merge into that row and overwrite it. Writers of one user queue on the lock, so the
+     * second one finds the first one's row. A violation that still happens (a writer outside this service) is answered
+     * by reading the row again.
      */
     public CreateResult<E> create(UUID userId, UUID id, ReminderEntity.Fields fields) {
         var existing = repository.findByIdAndUserId(id, userId);
@@ -44,8 +55,17 @@ public abstract class ReminderService<E extends ReminderEntity> {
             return existing(existing.get());
         }
         try {
-            return tx.execute(status -> new CreateResult<>(
-                    repository.saveAndFlush(newEntity(userId, id, fields, clock.instant())), true));
+            return tx.execute(status -> {
+                userLock.lock(userId);
+                var winner = repository.findByIdAndUserId(id, userId);
+                if (winner.isPresent()) {
+                    return existing(winner.get());
+                }
+                if (repository.countByUserIdAndDeletedAtIsNull(userId) >= maxItems) {
+                    throw new LimitReachedException();
+                }
+                return new CreateResult<>(repository.saveAndFlush(newEntity(userId, id, fields, clock.instant())), true);
+            });
         } catch (DataIntegrityViolationException e) {
             // nothing to re-read means the violation was another constraint: not ours to hide
             return existing(repository.findByIdAndUserId(id, userId).orElseThrow(() -> e));

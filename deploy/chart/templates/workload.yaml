@@ -1,7 +1,7 @@
 {{ include "portal-lib.deployment" (dict
     "context" .
     "env" (include "portal-lib.springAppEnv" .)
-    "volumes" (include "portal-lib.springAppVolumes" (dict "context" . "prefix" "rwx"))
+    "volumes" (include "portal-lib.springAppVolumes" (dict "context" . "prefix" "portal"))
     "volumeMounts" (include "portal-lib.springVolumeMounts" .)
     "podAnnotations" (dict "checksum/config" (include (print $.Template.BasePath "/configmap.yaml") . | sha256sum))) }}
 ---

@@ -6,7 +6,7 @@ import com.javanix.rwx.datasource.internal.provider.persistence.UserSourceKeyRep
 import com.javanix.rwx.identity.internal.persistence.CredentialRepository;
 import com.javanix.rwx.identity.internal.persistence.UserRepository;
 import com.javanix.rwx.settings.internal.UserSettingsRepository;
-import com.javanix.rwx.testkit.Api;
+import com.javanix.portal.testkit.Api;
 import com.javanix.rwx.testkit.IntegrationTest;
 import com.javanix.rwx.testkit.TestKeys;
 import com.javanix.rwx.testkit.TestUsers;

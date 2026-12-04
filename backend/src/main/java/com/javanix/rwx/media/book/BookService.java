@@ -1,6 +1,7 @@
 package com.javanix.rwx.media.book;
 
 import com.javanix.rwx.api.model.BookSourceId;
+import com.javanix.rwx.common.Limits;
 import com.javanix.rwx.datasource.BookItem;
 import com.javanix.rwx.datasource.BookRef;
 import com.javanix.rwx.datasource.MediaResolver;
@@ -27,8 +28,9 @@ class BookService extends MediaService<BookEntity, BookRef, BookItem> {
     private final BookRepository books;
 
     BookService(BookRepository books, @Qualifier(MediaResolver.DRAFT) MediaResolver<BookRef, BookItem> drafts,
-            MediaResolver<BookRef, BookItem> catalog, UserLock userLock, Clock clock, TransactionTemplate tx) {
-        super(books, drafts, catalog, userLock, clock, tx);
+            MediaResolver<BookRef, BookItem> catalog, UserLock userLock, Clock clock, TransactionTemplate tx,
+            Limits limits) {
+        super(books, drafts, catalog, userLock, clock, tx, limits.maxBooks());
         this.books = books;
     }
 

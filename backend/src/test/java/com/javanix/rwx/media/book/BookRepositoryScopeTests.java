@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 class BookRepositoryScopeTests {
 
     private static final Set<String> METHODS = Set.of("findByIdAndUserId",
-            "findByUserIdAndDeletedAtIsNullOrderByCreatedAtAscIdAsc",
+            "findByUserIdAndDeletedAtIsNullOrderByCreatedAtAscIdAsc", "countByUserIdAndDeletedAtIsNull",
             "findByUserIdAndSourceAndExternalIdAndDeletedAtIsNull", "findByUserIdAndIsbnAndDeletedAtIsNull",
             "findByUserIdAndDeletedAtIsNull", "saveAndFlush");
 

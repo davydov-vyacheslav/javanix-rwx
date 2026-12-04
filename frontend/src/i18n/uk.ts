@@ -163,6 +163,8 @@ export const uk: Messages = {
   'media.error.provider_error': 'Джерело недоступне. Нічого не додано, спробуйте ще раз.',
   'media.error.provider_rate_limited': 'Джерело перевантажене.',
   'media.error.provider_timeout': 'Джерело відповідає надто довго. Нічого не додано, спробуйте ще раз.',
+  'media.error.limit_reached': 'Досягнуто ліміт вашого облікового запису. Нічого не додано.',
+  'media.error.payload_too_large': 'Запит завеликий. Нічого не збережено.',
   'media.tv.line': 'Статус: {status} • сезонів: {n}',
   'media.tv.line.one': 'Статус: {status} • сезонів: {n}',
   'media.tv.status': 'Статус: {status}',

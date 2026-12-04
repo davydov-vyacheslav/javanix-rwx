@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.javanix.rwx.media.common.MediaUrls;
-import com.javanix.rwx.testkit.Api;
+import com.javanix.portal.testkit.Api;
+import com.javanix.portal.testkit.PortalTestInfra;
+import com.javanix.rwx.testkit.Items;
 import com.javanix.rwx.testkit.TestInfra;
 import com.javanix.rwx.testkit.TestUsers;
 import java.sql.DriverManager;
@@ -29,7 +31,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(TestInfra.class)
+@Import({PortalTestInfra.class, TestInfra.class})
 class SchemaIsolationTests {
 
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine");
@@ -104,8 +106,8 @@ class SchemaIsolationTests {
                 + "\"expiryDate\":\"2026-03-15\"}";
 
         api.as(user).get("/api/v1/me").expect(200);
-        api.as(user).postItem("/api/v1/books", UUID.randomUUID(), MediaUrls.draft("Dune")).expect(201);
-        api.as(user).postItem("/api/v1/movies", UUID.randomUUID(), MediaUrls.draft("Solaris")).expect(201);
+        Items.post(api.as(user), "/api/v1/books", UUID.randomUUID(), MediaUrls.draft("Dune")).expect(201);
+        Items.post(api.as(user), "/api/v1/movies", UUID.randomUUID(), MediaUrls.draft("Solaris")).expect(201);
         api.as(user).send(HttpMethod.POST, "/api/v1/subscriptions", body.formatted(UUID.randomUUID())).expect(201);
         api.as(user).send(HttpMethod.POST, "/api/v1/licenses", body.formatted(UUID.randomUUID())).expect(201);
 

@@ -1,8 +1,9 @@
 package com.javanix.rwx.media.movie;
 
 import com.javanix.rwx.api.model.MovieSourceId;
-import com.javanix.rwx.common.InvalidRequestException;
-import com.javanix.rwx.common.Violation;
+import com.javanix.portal.web.InvalidRequestException;
+import com.javanix.rwx.common.Limits;
+import com.javanix.portal.web.Violation;
 import com.javanix.rwx.common.validators.HttpUrls;
 import com.javanix.rwx.datasource.MediaResolver;
 import com.javanix.rwx.datasource.MovieItem;
@@ -28,8 +29,9 @@ class MovieService extends MediaService<MovieEntity, MovieRef, MovieItem> {
     private final MovieRepository movies;
 
     MovieService(MovieRepository movies, @Qualifier(MediaResolver.DRAFT) MediaResolver<MovieRef, MovieItem> drafts,
-            MediaResolver<MovieRef, MovieItem> catalog, UserLock userLock, Clock clock, TransactionTemplate tx) {
-        super(movies, drafts, catalog, userLock, clock, tx);
+            MediaResolver<MovieRef, MovieItem> catalog, UserLock userLock, Clock clock, TransactionTemplate tx,
+            Limits limits) {
+        super(movies, drafts, catalog, userLock, clock, tx, limits.maxMovies());
         this.movies = movies;
     }
 

@@ -1,5 +1,6 @@
 package com.javanix.rwx.datasource.internal.web;
 
+import com.javanix.rwx.common.SourceUrlViolation;
 import com.javanix.rwx.api.SearchApi;
 import com.javanix.rwx.api.model.BookDetails;
 import com.javanix.rwx.api.model.BookSearchHit;
@@ -8,9 +9,9 @@ import com.javanix.rwx.api.model.MovieDetails;
 import com.javanix.rwx.api.model.MovieSearchHit;
 import com.javanix.rwx.api.model.MovieSearchSourceId;
 import com.javanix.rwx.api.model.ResourceType;
-import com.javanix.rwx.common.InvalidRequestException;
-import com.javanix.rwx.common.NotFoundException;
-import com.javanix.rwx.common.Violation;
+import com.javanix.portal.web.InvalidRequestException;
+import com.javanix.portal.web.NotFoundException;
+import com.javanix.portal.web.Violation;
 import com.javanix.rwx.datasource.BookItem;
 import com.javanix.rwx.datasource.CatalogException.ProviderError;
 import com.javanix.rwx.datasource.CatalogException.SourceNotFound;
@@ -81,7 +82,7 @@ class SearchController implements SearchApi {
     // identify spends no limiter token; resolve spends one DETAILS token and shares the cache with create
     @Override
     public ResponseEntity<BookDetails> getBookDetails(String sourceUrl) {
-        var ref = books.identify(sourceUrl(sourceUrl)).orElseThrow(() -> InvalidRequestException.unrecognizedSourceUrl());
+        var ref = books.identify(sourceUrl(sourceUrl)).orElseThrow(() -> SourceUrlViolation.unrecognized());
         try {
             return ResponseEntity.ok(details(books.resolve(currentUser.current().id(), ref)));
         } catch (SourceNotFound e) {
@@ -91,7 +92,7 @@ class SearchController implements SearchApi {
 
     @Override
     public ResponseEntity<MovieDetails> getMovieDetails(String sourceUrl) {
-        var ref = movies.identify(sourceUrl(sourceUrl)).orElseThrow(() -> InvalidRequestException.unrecognizedSourceUrl());
+        var ref = movies.identify(sourceUrl(sourceUrl)).orElseThrow(() -> SourceUrlViolation.unrecognized());
         try {
             return ResponseEntity.ok(details(movies.resolve(currentUser.current().id(), ref)));
         } catch (SourceNotFound e) {

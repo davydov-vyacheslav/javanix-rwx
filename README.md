@@ -1,6 +1,6 @@
 # RWX
 
-Offline-first PWA (React) + Spring Boot 4 / Java 25 modular monolith. Decisions: [docs/ROADMAP.md](docs/ROADMAP.md).
+Offline-first PWA (React) + Spring Boot 4.2 / Java 25 modular monolith. Decisions: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Prerequisites: JDK 25, Node 24 (`frontend/.node-version`), Docker.
 

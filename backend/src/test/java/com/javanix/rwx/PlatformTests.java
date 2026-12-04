@@ -2,10 +2,12 @@ package com.javanix.rwx;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.javanix.rwx.testkit.Api;
+import com.javanix.portal.testkit.Api;
 import com.javanix.rwx.testkit.IntegrationTest;
 import com.javanix.rwx.testkit.TestUsers;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
@@ -88,12 +90,52 @@ class PlatformTests {
     @Test
     void contentSecurityPolicyIsOnPagesApiAndNotFound() {
         var user = api.as(users.create());
-        var expected = new String[] {"img-src 'self' data: https://covers.openlibrary.org https://archive.org "
-                + "https://*.archive.org https://image.tmdb.org https://avatars.githubusercontent.com https://auth.example.com",
-                "object-src 'none'", "base-uri 'self'", "frame-ancestors 'none'"};
+        // the library writes the sources of a directive in its own order: compare directives and source sets
+        var covers = Set.of("https://covers.openlibrary.org", "https://archive.org", "https://*.archive.org",
+                "https://image.tmdb.org");
+        var portal = "https://auth.example.com";
+        var expected = Map.ofEntries(
+                Map.entry("default-src", Set.of("'self'")),
+                Map.entry("script-src", Set.of("'self'")),
+                Map.entry("style-src", Set.of("'self'", "'unsafe-inline'")),
+                Map.entry("img-src", union(Set.of("'self'", "data:", "https://avatars.githubusercontent.com", portal), covers)),
+                Map.entry("font-src", Set.of("'self'", "data:")),
+                // the service worker fetches the covers: fetch() is checked against connect-src, not img-src
+                Map.entry("connect-src", union(Set.of("'self'", portal), covers)),
+                Map.entry("worker-src", Set.of("'self'")),
+                Map.entry("manifest-src", Set.of("'self'")),
+                Map.entry("object-src", Set.of("'none'")),
+                Map.entry("base-uri", Set.of("'self'")),
+                Map.entry("form-action", Set.of("'self'")),
+                Map.entry("frame-ancestors", Set.of("'none'")));
         for (var response : new Api.Res[] {api.get("/media/42"), user.get("/api/v1/me"), user.get("/api/v1/nope")}) {
-            assertThat(response.header("Content-Security-Policy")).contains(expected);
+            assertThat(directives(response.header("Content-Security-Policy"))).isEqualTo(expected);
+            assertThat(response.header("Referrer-Policy")).isEqualTo("no-referrer");
         }
+    }
+
+    private static Map<String, Set<String>> directives(String policy) {
+        var result = new java.util.HashMap<String, Set<String>>();
+        for (var directive : policy.split(";")) {
+            var parts = directive.strip().split("\\s+");
+            result.put(parts[0], new java.util.HashSet<>(java.util.Arrays.asList(parts).subList(1, parts.length)));
+        }
+        return result;
+    }
+
+    private static Set<String> union(Set<String> a, Set<String> b) {
+        var all = new java.util.HashSet<>(a);
+        all.addAll(b);
+        return all;
+    }
+
+    @Test
+    void thePolicyAllowsNoInlineOrRemoteScripts() {
+        var directives = java.util.Arrays.stream(api.get("/").header("Content-Security-Policy").split(";"))
+                .map(String::strip).toList();
+        assertThat(directives).contains("script-src 'self'");
+        assertThat(directives).noneMatch(d -> d.startsWith("script-src") && !d.equals("script-src 'self'"));
+        assertThat(String.join(";", directives)).doesNotContain("unsafe-eval");
     }
 
     @ParameterizedTest

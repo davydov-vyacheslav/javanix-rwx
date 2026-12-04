@@ -1,7 +1,7 @@
 package com.javanix.rwx.settings.internal.web;
 
 import com.javanix.rwx.api.model.UserSettings;
-import com.javanix.rwx.common.ApiMapping;
+import com.javanix.portal.web.ApiMapping;
 import com.javanix.rwx.settings.UserSettingsView;
 import org.mapstruct.Mapper;
 

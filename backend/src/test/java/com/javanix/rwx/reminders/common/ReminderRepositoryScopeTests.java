@@ -18,7 +18,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class ReminderRepositoryScopeTests {
 
     private static final Set<String> METHODS = Set.of("findByIdAndUserId", "findForUpdateByIdAndUserId",
-            "findByUserIdAndDeletedAtIsNullOrderByCreatedAtAscIdAsc", "saveAndFlush");
+            "findByUserIdAndDeletedAtIsNullOrderByCreatedAtAscIdAsc", "countByUserIdAndDeletedAtIsNull", "saveAndFlush");
 
     @ParameterizedTest
     @ValueSource(strings = {"subscription.SubscriptionRepository", "license.LicenseRepository"})

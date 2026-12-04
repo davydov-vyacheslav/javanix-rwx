@@ -160,6 +160,8 @@ export const en = {
   'media.error.provider_error': 'The source is unavailable. Nothing was added; try again.',
   'media.error.provider_rate_limited': 'The source is busy.',
   'media.error.provider_timeout': 'The source took too long. Nothing was added; try again.',
+  'media.error.limit_reached': 'The limit of your account is reached. Nothing was added.',
+  'media.error.payload_too_large': 'The request is too large. Nothing was saved.',
   'media.tv.line': 'Status: {status} • {n} seasons',
   'media.tv.line.one': 'Status: {status} • {n} season',
   'media.tv.status': 'Status: {status}',

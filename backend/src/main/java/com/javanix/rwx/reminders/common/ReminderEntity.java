@@ -1,7 +1,7 @@
 package com.javanix.rwx.reminders.common;
 
-import com.javanix.rwx.common.InvalidRequestException;
-import com.javanix.rwx.common.Violation;
+import com.javanix.portal.web.InvalidRequestException;
+import com.javanix.portal.web.Violation;
 import jakarta.persistence.Column;
 import jakarta.persistence.Id;
 import jakarta.persistence.MappedSuperclass;
