@@ -58,6 +58,7 @@ export function DataTable<R>({
   locale,
   onOpen,
   onDelete,
+  rowClass,
   loading,
   loadingLabel,
 }: {
@@ -68,6 +69,8 @@ export function DataTable<R>({
   locale: Locale
   onOpen: (row: R) => void
   onDelete: (row: R) => void
+  /** Extra classes of a row (a tint); the hover colour still wins. */
+  rowClass?: (row: R) => string
   /** Shows the header (inert) and skeleton rows instead of `rows`. */
   loading?: boolean
   loadingLabel?: string
@@ -233,7 +236,7 @@ export function DataTable<R>({
                   key={rowKey(row)}
                   inert={gone}
                   onClick={(e) => open(row, e.currentTarget)}
-                  className={`hover:bg-surface-2 active:bg-surface-2 cursor-pointer ${gone ? 'pointer-events-none animate-[row-leave_220ms_forwards] motion-reduce:hidden' : ''}`}
+                  className={`hover:bg-surface-2 active:bg-surface-2 cursor-pointer ${rowClass?.(row) ?? ''} ${gone ? 'pointer-events-none animate-[row-leave_220ms_forwards] motion-reduce:hidden' : ''}`}
                 >
                   <td className={`border-separator min-w-0 p-0 ${line} ${last ? 'rounded-bl-card' : ''}`}>
                     <div className={`flex items-center gap-3 pl-3 ${name.lead ? ROW_HEIGHT : ''}`}>

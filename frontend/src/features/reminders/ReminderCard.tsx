@@ -18,8 +18,17 @@ export function daysText(locale: Locale, n: number): string {
 }
 
 /** Urgency as a status pill (icon plus text, never colour alone); `ok` has none. */
-export function UrgencyBadge({ urgency, locale }: { urgency: Urgency; locale: Locale }) {
-  if (urgency.kind === 'ok') return null
+export function UrgencyBadge({
+  urgency,
+  locale,
+  hideForever = false,
+}: {
+  urgency: Urgency
+  locale: Locale
+  /** The table's expiry column shows no "Forever" (the cell is already a dash). */
+  hideForever?: boolean
+}) {
+  if (urgency.kind === 'ok' || (hideForever && urgency.kind === 'lifetime')) return null
   const { text, icon, tone } =
     urgency.kind === 'expired'
       ? {
@@ -90,7 +99,7 @@ export function ReminderCard({
   return (
     <div
       data-swipe
-      className="bg-surface rounded-card flex scroll-smooth motion-reduce:scroll-auto snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className={`${urgency.kind === 'expired' ? 'bg-danger-bg/50' : 'bg-surface'} rounded-card flex scroll-smooth motion-reduce:scroll-auto snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
     >
       <button
         type="button"

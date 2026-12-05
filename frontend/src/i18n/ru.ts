@@ -67,6 +67,7 @@ export const ru: Messages = {
   'reminders.error.gone': 'Этого элемента больше нет.',
   'reminders.error.network': 'Нет подключения. Ничего не сохранено.',
   'reminders.badge.expired': 'Просрочено',
+  'nav.expired': 'Просрочено: {n}',
   'reminders.badge.today': 'Сегодня',
   'reminders.badge.forever': 'Навсегда',
   'reminders.days.one': '{n} день',

@@ -4,6 +4,7 @@ import type { ApiClient } from '../../api/client'
 import { mutationMode, refetchIfStale, upsert, useCreate, useDelete, useList } from '../media/hooks'
 import { createRemindersRepository, type CreateReminder, type ReminderItemOf, type UpdateReminder } from './repository'
 import type { ReminderType } from './types'
+import { urgencyOf } from './urgency'
 
 export const remindersKey = (type: ReminderType) => ['reminders', type] as const
 
@@ -52,4 +53,21 @@ export function useRenewReminder<T extends ReminderType>(type: T, api?: ApiClien
   return useWrite(type, ({ id, expectedExpiryDate }: { id: string; expectedExpiryDate: string }) =>
     repo.renew(type, id, expectedExpiryDate),
   )
+}
+
+/** Expired items across subscriptions and licenses (the navigation badge); null until both lists are loaded. */
+/** Expired items per type (null until both lists are loaded). */
+export function useExpiredCounts(today: string, api?: ApiClient): { subscriptions: number; licenses: number } | null {
+  const subscriptions = useReminders('subscriptions', api).data
+  const licenses = useReminders('licenses', api).data
+  if (!subscriptions || !licenses) return null
+  const count = (list: typeof subscriptions) => list.filter((r) => urgencyOf(r, today).kind === 'expired').length
+  return { subscriptions: count(subscriptions), licenses: count(licenses as typeof subscriptions) }
+}
+
+export function useExpiredCount(today: string, api?: ApiClient): number | null {
+  const subscriptions = useReminders('subscriptions', api).data
+  const licenses = useReminders('licenses', api).data
+  if (!subscriptions || !licenses) return null
+  return [...subscriptions, ...licenses].filter((r) => urgencyOf(r, today).kind === 'expired').length
 }

@@ -10,12 +10,16 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { ApiClient } from '../../api/client'
 import { t, type Locale, type MessageKey } from '../../i18n'
+import { format } from '../../i18n/format'
 import type { Me } from '../identity/useMe'
 import { BellIcon, BookIcon, FilmIcon, GearIcon, ShelfIcon } from '../media/icons'
 import { BooksScreen } from '../media/BooksScreen'
 import { MoviesScreen } from '../media/MoviesScreen'
 import { prefersReducedMotion } from '../media/motion'
+import { useExpiredCount, useExpiredCounts } from '../reminders/hooks'
 import { useRemindersState } from '../reminders/listState'
+import { todayIn } from '../reminders/urgency'
+import { useSettings } from '../settings/useSettings'
 import { RemindersScreen } from '../reminders/RemindersScreen'
 import type { ReminderType } from '../reminders/types'
 import { Toast } from '../../components/Toast'
@@ -35,6 +39,24 @@ const TABS: { id: Tab; label: MessageKey; icon: ReactNode }[] = [
   { id: 'reminders', label: 'nav.reminders', icon: <BellIcon size={24} /> },
   { id: 'settings', label: 'nav.settings', icon: <GearIcon size={24} /> },
 ]
+
+/** The bell with the count of expired items on it (nothing at zero); the number is read out through the label. */
+function BellWithBadge({ expired, locale }: { expired: number; locale: Locale }) {
+  return (
+    <span className="relative inline-flex">
+      <BellIcon size={24} />
+      {expired > 0 && (
+        <span
+          role="img"
+          aria-label={format(t(locale, 'nav.expired'), { n: expired })}
+          className="bg-danger text-bg text-chip absolute -top-1 -right-2 flex min-w-[16px] items-center justify-center rounded-full px-1 font-semibold"
+        >
+          {expired > 99 ? '99+' : expired}
+        </span>
+      )}
+    </span>
+  )
+}
 
 function parseTab(id: string | null): Tab | undefined {
   return TABS.find((x) => x.id === id)?.id
@@ -142,7 +164,17 @@ const barButton = (current: boolean) =>
   `text-[10px] min-[375px]:text-tab flex min-h-14 w-full flex-col items-center justify-center gap-0.5 px-1 active:opacity-70 ${current ? 'text-accent font-semibold' : 'text-ink-2'}`
 
 /** The phone bottom tab bar: four tabs, icon above label; phones only. */
-function TabBar({ tab, locale, onTab }: { tab: Tab; locale: Locale; onTab: (tab: Tab) => void }) {
+function TabBar({
+  tab,
+  locale,
+  expired,
+  onTab,
+}: {
+  tab: Tab
+  locale: Locale
+  expired: number
+  onTab: (tab: Tab) => void
+}) {
   return (
     <nav
       aria-label={t(locale, 'nav.label')}
@@ -157,7 +189,7 @@ function TabBar({ tab, locale, onTab }: { tab: Tab; locale: Locale; onTab: (tab:
               onClick={() => onTab(x.id)}
               className={barButton(x.id === tab)}
             >
-              {x.icon}
+              {x.id === 'reminders' ? <BellWithBadge expired={expired} locale={locale} /> : x.icon}
               <span className="max-w-full truncate">{t(locale, x.label)}</span>
             </button>
           </li>
@@ -168,8 +200,16 @@ function TabBar({ tab, locale, onTab }: { tab: Tab; locale: Locale; onTab: (tab:
 }
 
 /** The wide navigation tree. Media and Reminders only expand; the leaves carry the hash routes. */
-function navTree(locale: Locale): NavItem[] {
-  const leaf = (id: string, label: MessageKey, href: string): NavItem => ({ id, label: t(locale, label), href })
+function navTree(locale: Locale, expired = { subscriptions: 0, licenses: 0 }): NavItem[] {
+  const leaf = (id: string, label: MessageKey, href: string, n = 0): NavItem => ({
+    id,
+    label: t(locale, label),
+    href,
+    // the widgets show a count pill after the text (nothing at zero) and speak the label
+    badge: n,
+    badgeLabel: n > 0 ? format(t(locale, 'nav.expired'), { n }) : undefined,
+  })
+  const total = expired.subscriptions + expired.licenses
   return [
     {
       id: 'media',
@@ -181,16 +221,19 @@ function navTree(locale: Locale): NavItem[] {
       id: 'reminders',
       label: t(locale, 'nav.reminders'),
       icon: <BellIcon size={24} />,
+      // the group only says that something is expired; the counts sit on its sections
+      badge: total > 0,
+      badgeLabel: total > 0 ? format(t(locale, 'nav.expired'), { n: total }) : undefined,
       children: [
-        leaf('subscriptions', 'reminders.subscriptions', '#/reminders/subscriptions'),
-        leaf('licenses', 'reminders.licenses', '#/reminders/licenses'),
+        leaf('subscriptions', 'reminders.subscriptions', '#/reminders/subscriptions', expired.subscriptions),
+        leaf('licenses', 'reminders.licenses', '#/reminders/licenses', expired.licenses),
       ],
     },
     { ...leaf('settings', 'nav.settings', '#/settings'), icon: <GearIcon size={24} /> },
   ]
 }
 
-const brand = <img src="/icon-192.png" alt="" width={28} height={28} className="rounded-[22%]" />
+const brand = <img src="/icon.svg" alt="" width={28} height={28} className="rounded-[22%]" />
 
 /**
  * Signed-out wide frame as a picture: a header strip and a sidebar with the real components, all groups open,
@@ -233,6 +276,10 @@ export function AppShell({ me, api, locale }: { me: Me; api?: ApiClient; locale:
   const appsUrl = useAppsUrl(wide, api)
   useSkipLink(wide)
   const logout = useLogout(api)
+  const { settings } = useSettings(api)
+  const today = todayIn(settings?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone)
+  const expired = useExpiredCount(today, api) ?? 0
+  const expiredBy = useExpiredCounts(today, api) ?? undefined
   const { updateReady, reload } = useServiceWorkerUpdate()
   const [updateDismissed, setUpdateDismissed] = useState(false)
   // the scroll region is the `main` around the panes: RWX's own on phones, the widgets' on wide screens
@@ -337,7 +384,7 @@ export function AppShell({ me, api, locale }: { me: Me; api?: ApiClient; locale:
         className="rwx-shell"
         appName="RWX"
         logo={brand}
-        nav={navTree(locale)}
+        nav={navTree(locale, expiredBy)}
         activeNavId={tab === 'reminders' ? segment : tab}
         onNavigate={(item, event) => {
           // ctrl, cmd, shift and middle clicks keep the browser's own behaviour (open in a new tab or window)
@@ -366,7 +413,7 @@ export function AppShell({ me, api, locale }: { me: Me; api?: ApiClient; locale:
       <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
         {panes}
       </main>
-      <TabBar tab={tab} locale={locale} onTab={onTab} />
+      <TabBar tab={tab} locale={locale} expired={expired} onTab={onTab} />
       {toasts}
     </div>
   )

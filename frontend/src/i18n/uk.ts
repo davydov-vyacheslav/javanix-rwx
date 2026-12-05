@@ -67,6 +67,7 @@ export const uk: Messages = {
   'reminders.error.gone': 'Цього елемента вже немає.',
   'reminders.error.network': "Немає з'єднання. Нічого не збережено.",
   'reminders.badge.expired': 'Прострочено',
+  'nav.expired': 'Прострочено: {n}',
   'reminders.badge.today': 'Сьогодні',
   'reminders.badge.forever': 'Назавжди',
   'reminders.days.one': '{n} день',

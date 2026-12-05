@@ -205,7 +205,8 @@ describe('Reminders list', () => {
       // the sidebar names the sections, so the page title is the section, and the table sorts instead of filtering
       expect(screen.getByRole('heading', { level: 1, name: 'Subscriptions' })).toBeTruthy()
       expect(screen.queryByRole('button', { name: 'Filters' })).toBeNull()
-      expect(screen.queryByText('1')).toBeNull()
+      // no filter count (the sidebar's expired pill is decorative, aria-hidden, and is not a filter count)
+      expect(screen.queryAllByText('1').filter((e) => e.getAttribute('aria-hidden') !== 'true')).toHaveLength(0)
       expect(screen.queryByText('Apr 15, 2026 · Monthly')).toBeNull()
       // the header Add button replaces the floating one
       expect(screen.getAllByRole('button', { name: 'Add subscription' })).toHaveLength(1)

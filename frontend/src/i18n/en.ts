@@ -64,6 +64,7 @@ export const en = {
   'reminders.error.gone': 'This item no longer exists.',
   'reminders.error.network': 'No connection. Nothing was saved.',
   'reminders.badge.expired': 'Expired',
+  'nav.expired': '{n} expired',
   'reminders.badge.today': 'Today',
   'reminders.badge.forever': 'Forever',
   'reminders.days.one': '{n} day',
