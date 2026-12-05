@@ -50,6 +50,12 @@ class PlatformTests {
         }
     }
 
+    // an idle app holds one connection (the Hikari default would keep the whole pool open)
+    @Test
+    void idleConnectionsShrinkToOne(@Autowired com.zaxxer.hikari.HikariDataSource hikari) {
+        assertThat(hikari.getMinimumIdle()).isEqualTo(1);
+    }
+
     @Test
     void v001SessionDdlMatchesSpringSessionJdbc() throws Exception {
         var v001 = normalize(read("db/migration/V001__initial_schema.sql"));
@@ -74,7 +80,7 @@ class PlatformTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/sw.js", "/manifest.webmanifest", "/icon-512.png"})
+    @ValueSource(strings = {"/sw.js", "/manifest.webmanifest", "/icon.svg"})
     void pwaFilesAreServedUnauthenticatedAndRevalidated(String path) {
         var response = api.get(path).expect(200);
         assertThat(response.header("Cache-Control")).isEqualTo("no-cache");

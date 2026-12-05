@@ -36,7 +36,7 @@ Locally `up.sh` creates both (`ensure_db_secret rwx pg-rwx rwx rwx-db`); in prod
 Access: the portal's NetworkPolicy lets only the CNPG cluster's pods, the operator namespace and namespaces labelled `portal.dev/db-access=true` reach 5432. Without the label on `rwx` the pod cannot connect.
 
 Connection rules:
-- No pooler. Hikari pool size is a value (`database.poolSize`, default 5). The JDBC URL is rendered from host, port and name; there is no credential and no `currentSchema` in it.
+- No pooler. Hikari pool size is a value (`database.poolSize`, default 5); `minimum-idle` is 1, so an idle app holds one connection. The JDBC URL is rendered from host, port and name; there is no credential and no `currentSchema` in it.
 - Flyway runs at startup with the same role. V001 is edited in place until the first deploy, so a database from before that may be dropped and recreated (`DROP DATABASE rwx` and `CREATE DATABASE rwx OWNER rwx` as `postgres`, the role and its Secrets survive); from the first deploy on migrations are append-only.
 - PostgreSQL is 17 in the portal (`ghcr.io/cloudnative-pg/postgresql:17`); V001 needs no extension. Tests keep Testcontainers with real Postgres and never use this cluster.
 
