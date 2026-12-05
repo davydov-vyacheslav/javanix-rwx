@@ -51,7 +51,7 @@ kubectl -n persistence create secret generic pg-rwx --from-literal=username=rwx 
 
 ### Full chart in k3d (optional)
 
-To try what the chart deploys, install `deploy/chart` into the k3d cluster with `helm upgrade --install` (the same command production uses, see `docs/runbooks/deploy.md`): host `rwx.localhost`, image pushed to `localhost:5001`, database host `postgres-rw.persistence.svc.cluster.local`, the IdP public issuer `http://localhost:9000` with `internal-url` set to the in-cluster IdP service, redirect URI `http://rwx.localhost:9000/api/v1/auth/oidc/callback`. The Secrets `rwx-db` (created by `up.sh` with A6) and `rwx-oidc` must exist in namespace `rwx`. Verified 2026-12-02 with `deploy/local/values-local.yaml`: `docker build -f deploy/Dockerfile -t localhost:5001/rwx:dev . && docker push localhost:5001/rwx:dev`, then `helm upgrade --install rwx deploy/chart -n rwx -f deploy/local/values-local.yaml --wait`; the browser opens `http://rwx.localhost:9000`. The pod comes up Ready, the sign-in redirect points at the IdP with the right `redirect_uri`, and with the portal's monitoring stack installed its metrics reach VictoriaMetrics. The full browser sign-in through the IdP was not exercised.
+To try what the chart deploys, install `deploy/chart` into the k3d cluster with `helm upgrade --install` (the same command production uses, see `docs/runbooks/deploy.md`): host `rwx.localhost`, image pushed to `localhost:5001`, database host `postgres-rw.persistence.svc.cluster.local`, the IdP public issuer `http://localhost:9000` with `internal-url` set to the in-cluster IdP service, redirect URI `http://rwx.localhost:9000/api/v1/auth/oidc/callback`. The Secrets `rwx-db` (created by `up.sh` with A6) and `rwx-oidc` must exist in namespace `rwx`. Build, push and install with the portal's shared script (portal repo, uses `deploy/local/values-local.yaml`): `infrastructure/local/redeploy.sh rwx`; every run pushes a new tag, so the pod always restarts on the new image. The browser opens `http://rwx.localhost:9000`. The pod comes up Ready, the sign-in redirect points at the IdP with the right `redirect_uri`, and with the portal's monitoring stack installed its metrics reach VictoriaMetrics. The full browser sign-in through the IdP was not exercised.
 
 ## Dev preview sources
 
@@ -94,11 +94,11 @@ DB access: `kubectl -n persistence exec postgres-1 -- psql -U postgres -d rwx -c
 The service worker is off in `npm run dev`; it exists only in a production build, so use `bootRun` with a built frontend (the Spring jar serves it) at `http://localhost:8080` (`localhost` counts as a secure context).
 
 1. Rebuild the frontend, start `bootRun` (see Setup), open `http://localhost:8080`, sign in through the IdP (the sign-in page is the shell as a decoration: dimmed sidebar, large icon, one line, the sign-in button).
-2. DevTools > Application: Manifest (name RWX, three icons, no warnings), Service Workers (`sw.js` activated), Cache Storage (precache plus `covers-v1` once covers have loaded).
+2. DevTools > Application: Manifest (name RWX, one SVG icon, no warnings), Service Workers (`sw.js` activated), Cache Storage (precache plus `covers-v1` once covers have loaded).
 3. Install: the install icon in the address bar, or Settings > App > "Install app" (the row exists only while the browser offers the install and the app is not installed; it disappears once installed). The installed window must open standalone.
 4. Offline: DevTools > Network > Offline, reload. The shell opens and shows "Can't reach the server"; images seen before still show, new ones show the book or movie placeholder. Navigation to `/api/...`, `/actuator/...` and `/oauth2/...` is never answered by the worker.
 5. Update: change anything in the frontend, rebuild it and restart `bootRun`, resume or reload the open tab: the toast "A new version is available" appears (the check runs on focus and when the network returns, at most every 30 minutes; DevTools > Service Workers "Update" forces it); Reload applies it. "Update on reload" and "Clear site data" in DevTools reset the state.
-6. Regenerate the icons (ImageMagick 7): `frontend/scripts/make-icons.sh "<path to AppIcon 1.png>"` (the artwork is in the iOS project, `Assets.xcassets/AppIcon.appiconset`); it writes the five PNGs in `frontend/public` and checks their corners.
+6. The app icon is one SVG, `frontend/public/icon.svg` (a copy of `infrastructure/envs/local/apps-icons/rwx.svg`); there are no PNG icons and no generator script.
 
 ## After the first deploy: iPhone checks
 

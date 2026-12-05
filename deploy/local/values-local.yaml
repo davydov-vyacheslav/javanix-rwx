@@ -1,6 +1,5 @@
 # Local k3d install of the chart (infrastructure/local/up.sh creates the cluster, namespace rwx and the Secrets).
-#   docker build -f deploy/Dockerfile -t localhost:5001/rwx:dev .  &&  docker push localhost:5001/rwx:dev
-#   helm upgrade --install rwx deploy/chart -n rwx -f deploy/local/values-local.yaml --wait
+#   build, push and install: infrastructure/local/redeploy.sh rwx   (in the portal infrastructure repo)
 # Browser: http://rwx.localhost:9000 (Traefik on the k3d load balancer).
 image:
   # pods pull from the in-cluster name of the registry that localhost:5001 pushes to
