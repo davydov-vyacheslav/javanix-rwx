@@ -20,7 +20,7 @@ export const splashOffset =
 export function AppIcon() {
   return (
     <img
-      src="/icon-512.png"
+      src="/icon.svg"
       alt=""
       width={192}
       height={192}

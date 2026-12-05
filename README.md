@@ -17,7 +17,7 @@ Layout:
 - `api/openapi.yaml` the contract (server interfaces and TS types are generated)
 - `backend/` Gradle project, package `com.javanix.rwx`
 - `frontend/` Vite + React
-- `docs/` ROADMAP.md, `openspec/` (specs, changes), `design/` (design system, prototypes)
+- `docs/` ROADMAP.md, `openspec/` (specs, changes), `design/` (design system)
 - `deploy/` `Dockerfile`, `chart/` (Helm, on `portal-lib`), `ci/` (version, chart checks), `local/` (bootRun env, dev seed, k3d chart values)
 
 ## License

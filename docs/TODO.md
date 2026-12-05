@@ -37,7 +37,6 @@ Open items from the build:
 
 ## Phase 8 (Polish)
 
-- Remove the HTML prototypes (owner decision 2026-11-21: old and unneeded; a proper prototyping mechanism may replace them later). Delete `docs/design/prototypes/` (`app.html`, `index.html`, `settings-desktop.html`), the `[data-theme='dark']` block and the "also linked by app.html" comment in `frontend/src/theme.css` (`:root:not([data-theme='light'])` at line 29 also keys on `data-theme`: rewrite it as a plain `prefers-color-scheme` rule), and fix every reference (`docs/design/design-system.md`, `docs/design/desktop.md`, `docs/design/README.md`, `README.md`). Reminders and the install walkthrough are built, so the prototypes no longer lead; the notification states of Phase 10 get designed fresh. Do it in Phase 8, or earlier with the README rewrite.
 - Write a presentable main `README.md` (owner request 2026-11-21): what RWX is (product idea, screenshots of the finished UI), feature list, stack, architecture overview, quick start, link to `docs/dev-notes.md` and `docs/ROADMAP.md`. The current one is a developer cheat sheet.
 - Decide: enforce Prettier repo-wide or not. `npm run format:check` flags `src/i18n/{en,ru,uk}.ts` and CI does not run it; enforcing means formatting those three files and adding the step to `.github/workflows/ci.yml`.
 - TMDb test fixtures are synthetic (hand-written from the public API v3 docs, `backend/src/test/resources/providers/tmdb/synthetic/`): replace them with recorded real responses once a key is available. Open Library fixtures are recorded from the real API.
@@ -83,3 +82,7 @@ Open items from the build:
 - The default data source control in Settings > Sources is built but stays invisible while each type has a single registered source (`SourcesSection`, `items.length >= 2`); revisit when a second source is added.
 - Extra data sources (Goodreads, OMDb were rejected earlier).
 - Revisit one Gradle project vs sub-projects only if build time hurts.
+
+## Icons: SVG only (owner decision 2026-12-05)
+
+- RWX ships only `frontend/public/icon.svg` (no PNG, no generator). Consequences to settle once for all services with SVG icons (RWX, Skill Tree, Pin-map), ideally in the portal: a PNG `apple-touch-icon` 180 px (iOS Safari ignores SVG, so a home-screen shortcut gets a page screenshot), PNG 192/512 for installability on older browsers, a full-bleed maskable icon for Android (the SVG has rounded corners), all generated from the one SVG by a shared script or build step instead of committed by hand.

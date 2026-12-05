@@ -265,7 +265,7 @@ States: nothing loads, so empty/loading/offline/sync/push-denied do not apply; t
 
 ## 15. Settings at desktop width
 
-Picture: `docs/design/prototypes/settings-desktop.html` (real tokens, sample sources: 3 books, 4 movies, mixed keys, two sources that need a key, one of them the default; `?lang=ru|uk`, `?theme=dark`, `?state=loading|error`; the Add/Replace key button opens the dialog). Phones (below `md`) are untouched. No new token, string or component except those listed in "Strings" below.
+Phones (below `md`) are untouched. No new token, string or component except those listed in "Strings" below.
 
 **Problem.** Today Settings is the phone column (36rem, centered, small-caps heading above each rounded list) on a 1216 / 1696px area: a narrow strip with 400-600px of nothing each side, label and control at opposite edges of a 36rem row, a key status that looks like plain text, and a select with no visible keyboard focus.
 

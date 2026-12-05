@@ -4,8 +4,6 @@ Scope: Books, Movies/TV, Add sheet, Filter/Sort sheets, Item detail, Settings, R
 
 Principles: minimal; two taps to any list (tab bar: Books, Movies, Reminders, Settings); no categories, tags, ads or recommendations; fast capture (the "+" is a thumb-reach button on every list, the add sheet opens with the keyboard up); drafts always possible, even offline or without a search provider.
 
-Prototypes: `docs/design/prototypes/index.html` (links to every screen/state in light, dark, ru, uk). Single file `app.html`, no build step, no network. State is in the URL hash, e.g. `app.html?theme=dark&lang=ru#books~offline/filters`. It links the colour tokens from `frontend/src/theme.css` and uses hand-written CSS rather than the Tailwind CDN, so it works offline; class names are not meant to be reused, tokens are.
-
 ## 1. Tokens
 
 Light/dark follow `prefers-color-scheme` (no in-app toggle in production). Contrast (WCAG AA, computed against the surface the token sits on): body text >= 12:1, `text-2` >= 6:1, accent text >= 5:1, all badge pairs >= 5.4:1, input/tap-target glyphs and the star/tri-state outlines >= 3:1.
@@ -98,7 +96,7 @@ System font (SF on iOS). Dynamic Type is not available in PWAs, so sizes are fix
 
 **Sheet modal**: see section 2. **Item detail**: cover 104x140, title, meta, badges, full scrollable description, then pills Favorite / Seen / Open source page / Delete. Opens from a tap on the card text area even when there is no description (shows "No description.") because the actions live there; this is the confirmed behaviour of the `media` spec.
 
-**States** (all in the prototypes)
+**States**
 | State | Treatment |
 |---|---|
 | Empty (total 0) | icon, headline, one-line prompt, primary "Add ..." button; no count |

@@ -38,7 +38,7 @@ The Spring jar SHALL serve the built frontend from `/` and fall back to `index.h
 - **THEN** the response is 404 `application/problem+json`
 
 ### Requirement: Web app manifest and icons
-The app SHALL ship `/manifest.webmanifest` (linked from `index.html`) with `id`, `start_url` and `scope` `/`, `display` `standalone`, `name` and `short_name` `RWX`, `theme_color` and `background_color` equal to the light background token, and icons `icon-192.png` and `icon-512.png` (purpose any) and `icon-maskable-512.png` (purpose maskable, content inside the central 80% safe zone). `index.html` SHALL link a 180 px `apple-touch-icon`, a `favicon.png`, and `theme-color` metas for light and dark. All icons SHALL be full-bleed opaque squares produced from the iOS app artwork (a square crop inside its rounded tile, the black matte excluded) by the committed script `frontend/scripts/make-icons.sh`; `icon-192.png` is also the sign-in page logo; no separate dark or tinted variant is shipped (web apps on iOS take a single icon).
+The app SHALL ship `/manifest.webmanifest` (linked from `index.html`) with `id`, `start_url` and `scope` `/`, `display` `standalone`, `name` and `short_name` `RWX`, `theme_color` and `background_color` equal to the light background token, and one icon, the SVG `icon.svg` (purpose any, sizes any; the sign-in logo and the shell brand use it too). `index.html` SHALL link it as the favicon and SHALL carry `theme-color` metas for light and dark. No PNG icons are shipped (owner decision 2026-12-05); the consequences for iOS (no `apple-touch-icon`) and for the maskable icon are in `docs/TODO.md`.
 
 #### Scenario: Manifest is complete
 - **WHEN** the manifest is parsed

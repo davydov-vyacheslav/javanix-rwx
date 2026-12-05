@@ -2,7 +2,6 @@
 
 Scope: the signed-in and signed-out frame of the PWA once the shared `@davydov-vyacheslav/widgets` package supplies the wide-screen shell. Source of truth for the behaviour: `docs/openspec/changes/portal-integration/specs/app-shell/spec.md` and `design.md` section 5. Sources read for this design: widgets `src/{AppShell,AppHeader,AppSwitcher,ProfileMenu,SideNav,labels,useWide}.ts(x)`, `src/styles.css`, README, CLAUDE.md; RWX `frontend/src/features/shell/AppShell.tsx`, `components/{Toast,Sheet,ConfirmDialog,useScrollLock}`, `index.css`, `theme.css`. Where this file differs from `desktop.md` sections 2 and 10, this file wins (listed in section 13).
 
-Picture: `prototypes/shell-portal.html` (real tokens through `theme.css`, a copy of the widgets stylesheet rules it uses; `?model=contained|page`, `?lang=ru|uk`, `?theme=dark`). It was written without a browser: see "Verification status" at the end.
 
 ## 0. Decisions at a glance
 
@@ -43,7 +42,7 @@ Phone, < 768 (unchanged)                 Wide, >= 768 (new)
 ## 2. Header (wide only)
 
 Contents, left to right, from the widgets as they are:
-- Brand: RWX app icon 28px (`/icon-192.png`, decorative, `logo` prop) and the text "RWX" (17/22 semibold, `appName`). Not a link, not a heading (each page keeps its own `h1`). Same in en, ru, uk.
+- Brand: RWX app icon 28px (`/icon.svg`, decorative, `logo` prop) and the text "RWX" (17/22 semibold, `appName`). Not a link, not a heading (each page keeps its own `h1`). Same in en, ru, uk.
 - Right: switcher button (grid glyph, 44px, accessible name from `labels.apps`) shown only while `appsUrl` is known; profile button (user avatar 32px in a 44px target, name `Account: <displayName>`). No `actions` slot content: page actions (Add, search, filters) belong to the page.
 - Height 3.5rem plus `env(safe-area-inset-top)`, `surface` fill, 1px `separator` underline, sticky `top:0`, `z-index: 20`. Left and right paddings include the horizontal safe-area insets.
 
@@ -240,6 +239,3 @@ F4 checklist: 360, 390, 768, 1024, 1280 in en, ru, uk, light and dark; the focus
 3. `--accent-soft` light `#fff1e6` for AA (section 5). Default: yes, because the current value fails already in RWX's own UI.
 4. The phone frame is not touched, and `hideChrome` is not used (decision 2). Default: as written.
 
-## Verification status
-
-`prototypes/shell-portal.html` and the contrast figures were produced without a browser or a script runner in this session: the contrast ratios were computed by hand from the `theme.css` hex values (WCAG relative luminance), and the prototype was checked by reading only. It has not been rendered at 390, 768 or 1280 px. Whoever opens it first (F3 or F4) should confirm: at 390 no header, no sidebar and a bottom tab bar; at 768 the header, sidebar and a scrolling region with the table header flush under the header; `?model=page` shows the widgets' default behaviour for comparison.

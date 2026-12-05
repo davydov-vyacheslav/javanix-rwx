@@ -1,5 +1,4 @@
-/* Design tokens: the single source for colour values. Spec and rationale: docs/design/design-system.md.
-   Also linked by docs/design/prototypes/app.html (browsers skip the Tailwind at-rules). */
+/* Design tokens: the single source for colour values. Spec and rationale: docs/design/design-system.md. */
 
 :root {
   --bg: #f2f2f7;
@@ -27,7 +26,7 @@
   --tab-bg: rgba(249, 249, 251, 0.88);
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
+  :root {
     --bg: #000000;
     --surface: #1c1c1e;
     --surface-2: #2c2c2e;
@@ -52,32 +51,6 @@
     --scrim: rgba(0, 0, 0, 0.6);
     --tab-bg: rgba(28, 28, 30, 0.88);
   }
-}
-/* prototypes only (forces a theme via data-theme); remove with docs/design/prototypes */
-:root[data-theme='dark'] {
-  --bg: #000000;
-  --surface: #1c1c1e;
-  --surface-2: #2c2c2e;
-  --segment-on: #636366;
-  --text: #f5f5f7;
-  --text-2: #a3a3ab;
-  --separator: #3a3a3e;
-  --accent: #fb923c;
-  --on-accent: #1a0e02;
-  --accent-soft: #3a2412;
-  --planned: #93b4ff;
-  --planned-bg: #1b2a52;
-  --seen: #86e0a3;
-  --seen-bg: #15321f;
-  --danger: #fca5a5;
-  --danger-bg: #431818;
-  --warn: #fcd34d;
-  --warn-bg: #3a2d06;
-  --fav: #f87171;
-  --star: #fbbf24;
-  --draft: #9a9aa3;
-  --scrim: rgba(0, 0, 0, 0.6);
-  --tab-bg: rgba(28, 28, 30, 0.88);
 }
 
 @theme inline {
